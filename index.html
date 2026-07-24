@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>YP Mechanical — Quote Builder</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --navy:#0f2438;
+    --navy-2:#16324f;
+    --blue:#2f7fd6;
+    --blue-dark:#1e5fa8;
+    --ink:#14202b;
+    --paper:#f6f8fa;
+    --card:#ffffff;
+    --line:#e1e7ec;
+    --muted:#6b7c8c;
+    --good:#1f8a52;
+    --warn:#c25a1f;
+    --radius:10px;
+    font-size:16px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent;
+    padding-bottom:150px;
+  }
+  header{
+    background:linear-gradient(135deg,var(--navy) 0%, var(--navy-2) 100%);
+    color:#fff;
+    padding:18px 16px 22px;
+  }
+  header .brand{
+    display:flex;align-items:center;gap:10px;
+    font-size:13px;letter-spacing:.06em;text-transform:uppercase;
+    color:#9fb6cc;font-weight:600;margin-bottom:4px;
+  }
+  header h1{
+    margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em;
+  }
+  header .sub{color:#b9cadb;font-size:13px;margin-top:2px;}
+
+  .wrap{max-width:720px;margin:0 auto;padding:0 14px;}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    margin-top:14px;
+    overflow:hidden;
+  }
+  .card-head{
+    padding:14px 16px 10px;
+    border-bottom:1px solid var(--line);
+  }
+  .card-head .eyebrow{
+    font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--blue-dark);
+  }
+  .card-head h2{margin:2px 0 0;font-size:17px;}
+  .card-body{padding:14px 16px 16px;}
+
+  label{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:4px;}
+  input[type=text], input[type=tel], input[type=email], input[type=number], input[type=date], select{
+    width:100%;
+    padding:11px 12px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-size:15px;
+    background:#fff;
+    color:var(--ink);
+    font-family:inherit;
+  }
+  input:focus, select:focus{outline:2px solid var(--blue);outline-offset:1px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .field{margin-bottom:10px;}
+  .readonly{background:#f1f4f7;color:var(--muted);}
+
+  .lineitem{
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:12px;
+    margin-bottom:10px;
+    position:relative;
+    background:#fbfcfd;
+  }
+  .lineitem .row{display:flex;gap:8px;margin-bottom:8px;}
+  .lineitem .row:last-child{margin-bottom:0;}
+  .lineitem .qtybox{width:78px;flex-shrink:0;}
+  .lineitem select{flex:1;}
+  .li-meta{
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-size:12.5px;color:var(--muted);margin-top:6px;
+  }
+  .li-total{font-weight:700;color:var(--ink);font-size:15px;}
+  .li-remove{
+    background:none;border:none;color:#b3392f;font-size:13px;font-weight:600;
+    padding:6px 0 0;cursor:pointer;
+  }
+  .custom-toggle{
+    font-size:12.5px;color:var(--blue-dark);font-weight:600;background:none;border:none;
+    cursor:pointer;padding:2px 0;margin-bottom:8px;
+  }
+  .custom-fields{display:none;gap:8px;margin-bottom:8px;}
+  .custom-fields.open{display:grid;grid-template-columns:2fr 1fr 1fr;}
+
+  .add-btn{
+    width:100%;
+    padding:12px;
+    border:1.5px dashed var(--blue);
+    background:#eef5fd;
+    color:var(--blue-dark);
+    font-weight:700;
+    font-size:14px;
+    border-radius:8px;
+    cursor:pointer;
+  }
+  .add-btn:active{background:#dfeefc;}
+
+  .section-empty{
+    color:var(--muted);font-size:13.5px;padding:10px 2px;font-style:italic;
+  }
+
+  .totals-row{display:flex;justify-content:space-between;padding:7px 0;font-size:14.5px;}
+  .totals-row.total{
+    border-top:1px solid var(--line);margin-top:6px;padding-top:12px;
+    font-size:19px;font-weight:700;
+  }
+  .totals-row .lbl{color:var(--muted);}
+  .totals-row.total .lbl{color:var(--ink);}
+  .editable-total{
+    display:flex;justify-content:space-between;align-items:center;padding:7px 0;gap:10px;
+  }
+  .editable-total label{margin:0;font-size:14.5px;color:var(--muted);font-weight:500;}
+  .editable-total input{width:110px;text-align:right;padding:8px 10px;}
+
+  .footer-bar{
+    position:fixed;bottom:0;left:0;right:0;
+    background:#fff;border-top:1px solid var(--line);
+    box-shadow:0 -4px 14px rgba(15,36,56,.08);
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    z-index:20;
+  }
+  .footer-bar .wrap{padding:0;max-width:720px;}
+  .footer-grand{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+  .footer-grand .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;}
+  .footer-grand .amt{font-size:23px;font-weight:800;color:var(--navy);}
+  .btnrow{display:flex;gap:8px;}
+  .btn{
+    flex:1;padding:13px;border-radius:8px;border:none;font-weight:700;font-size:14.5px;cursor:pointer;
+  }
+  .btn-primary{background:var(--blue);color:#fff;}
+  .btn-primary:active{background:var(--blue-dark);}
+  .btn-secondary{background:#eef1f4;color:var(--ink);}
+  .btn-secondary:active{background:#e2e7eb;}
+
+  .notice{
+    display:flex;gap:8px;align-items:flex-start;
+    background:#fef6ec;border:1px solid #f0d9b8;color:#7a4a0f;
+    padding:10px 12px;border-radius:8px;font-size:12.5px;margin-top:10px;
+    line-height:1.4;
+  }
+  .qid{font-size:11.5px;color:#8fa5b8;letter-spacing:.02em;}
+
+  .tabnav{display:flex;gap:6px;margin-top:14px;}
+  .tabbtn{
+    flex:1;padding:9px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.06);color:#c3d3e2;font-weight:600;font-size:13px;cursor:pointer;
+  }
+  .tabbtn.active{background:#fff;color:var(--navy);border-color:#fff;}
+
+  .opt-tabnav{display:flex;gap:6px;}
+  .opt-tabnav .tabbtn{
+    flex:1;padding:9px 10px;border-radius:7px;border:1px solid var(--line);
+    background:#eef1f4;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer;
+  }
+  .opt-tabnav .tabbtn.active-light{background:var(--blue);color:#fff;border-color:var(--blue);}
+
+  .pdb-group-label{
+    font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--blue-dark);margin:16px 0 8px;
+  }
+  .pdb-row{
+    display:grid;grid-template-columns:1fr 74px 64px auto;gap:6px;align-items:center;
+    padding:8px 0;border-bottom:1px solid var(--line);
+  }
+  .pdb-row input{padding:8px;font-size:13px;}
+  .pdb-row .pdb-price{font-size:12.5px;color:var(--muted);text-align:right;white-space:nowrap;}
+  .pdb-del{background:none;border:none;color:#b3392f;font-size:18px;cursor:pointer;padding:2px 4px;}
+  .pdb-addrow{
+    display:grid;grid-template-columns:1fr 1fr 74px 64px auto;gap:6px;align-items:center;
+    padding:10px 0;margin-top:6px;
+  }
+  .pdb-addrow input{padding:8px;font-size:13px;}
+  .pdb-add{background:var(--blue);color:#fff;border:none;border-radius:6px;padding:8px 10px;font-size:13px;font-weight:700;cursor:pointer;}
+
+  @media(max-width:420px){
+    .grid2{grid-template-columns:1fr;}
+    header h1{font-size:19px;}
+  }
+  @media(max-width:480px){
+    .pdb-row{grid-template-columns:1fr 60px 54px auto;}
+    .pdb-addrow{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="brand">YP Mechanical</div>
+    <h1>Quote Builder</h1>
+    <div class="sub">Installation &amp; estimate proposal</div>
+    <div class="qid" id="quoteIdDisplay"></div>
+    <div class="tabnav">
+      <button class="tabbtn active" id="tab-quote" onclick="showView('quote')">Quote</button>
+      <button class="tabbtn" id="tab-partsdb" onclick="showView('partsdb')">Parts Database</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap" id="view-quote">
+
+  <!-- CUSTOMER -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Job Info</div>
+      <h2>Customer &amp; site</h2>
+    </div>
+    <div class="card-body">
+      <div class="field">
+        <label for="custName">Customer name</label>
+        <input type="text" id="custName" placeholder="e.g. Setton Diner">
+      </div>
+      <div class="field">
+        <label for="custAddress">Service address</label>
+        <input type="text" id="custAddress" placeholder="Street, city, state">
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="custPhone">Phone</label>
+          <input type="tel" id="custPhone" placeholder="(000) 000-0000">
+        </div>
+        <div class="field">
+          <label for="custEmail">Email</label>
+          <input type="email" id="custEmail" placeholder="name@email.com">
+        </div>
+      </div>
+      <div class="field">
+        <label for="custDate">Quote date</label>
+        <input type="date" id="custDate">
+      </div>
+      <div class="field">
+        <label for="mondayLink">Monday item link <span style="font-weight:400;color:#9aabb8;">(paste from the job's Monday card)</span></label>
+        <input type="url" id="mondayLink" placeholder="https://yourcompany.monday.com/boards/…/pulses/…">
+      </div>
+      <div class="field">
+        <label for="mondayToken">Monday API token <span style="font-weight:400;color:#9aabb8;">(session only — not saved to this file)</span></label>
+        <input type="password" id="mondayToken" placeholder="paste personal API token">
+      </div>
+      <button type="button" class="btn btn-secondary" style="width:100%;margin-bottom:4px;" onclick="fetchFromMonday()">Fetch from Monday</button>
+      <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:4px;" onclick="pushToMonday()">Push items to Monday</button>
+      <div id="mondayStatus" style="font-size:12.5px;color:var(--muted);min-height:16px;margin-top:4px;"></div>
+    </div>
+  </div>
+
+  <!-- OPTIONS COUNT -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Proposal</div>
+      <h2>Options</h2>
+    </div>
+    <div class="card-body">
+      <div class="field" style="margin-bottom:0;">
+        <label for="numOptionsSelect">Present this customer with</label>
+        <select id="numOptionsSelect" onchange="setNumOptions(this.value)">
+          <option value="1">1 option</option>
+          <option value="2">2 options</option>
+          <option value="3">3 options</option>
+        </select>
+      </div>
+      <div class="opt-tabnav" id="optionTabs" style="margin-top:12px;display:none;"></div>
+    </div>
+  </div>
+
+  <!-- BRAND -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Equipment</div>
+      <h2>Brand</h2>
+    </div>
+    <div class="card-body">
+      <div class="field" style="margin-bottom:0;">
+        <label for="brandSelect">Filters the Condenser and Indoor lists below</label>
+        <select id="brandSelect" onchange="setBrand(this.value)"></select>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONDENSER -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Section 1</div>
+      <h2>Condenser (outdoor units)</h2>
+    </div>
+    <div class="card-body" id="section-condenser"></div>
+  </div>
+
+  <!-- INDOOR -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Section 2</div>
+      <h2>Blowers / air handlers</h2>
+    </div>
+    <div class="card-body" id="section-indoor"></div>
+  </div>
+
+  <!-- SUPPLIES -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Section 3</div>
+      <h2>Additional supplies</h2>
+    </div>
+    <div class="card-body" id="section-supplies"></div>
+  </div>
+
+  <!-- LABOR -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Section 4</div>
+      <h2>Labor <span style="font-weight:400;color:var(--muted);">(qty = hours)</span></h2>
+    </div>
+    <div class="card-body" id="section-labor"></div>
+  </div>
+
+  <!-- TOTALS -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Summary</div>
+      <h2>Pricing</h2>
+    </div>
+    <div class="card-body">
+      <div class="totals-row"><span class="lbl">Subtotal</span><span id="sumSubtotal">$0.00</span></div>
+      <div class="editable-total">
+        <label for="taxRate">Tax rate (%)</label>
+        <input type="number" id="taxRate" value="0" step="0.1" min="0">
+      </div>
+      <div class="totals-row"><span class="lbl">Tax</span><span id="sumTax">$0.00</span></div>
+      <div class="editable-total">
+        <label for="rebateAmt">Rebate / credit ($)</label>
+        <input type="number" id="rebateAmt" value="0" step="1">
+      </div>
+      <div class="totals-row total"><span class="lbl">Grand total</span><span id="sumGrand">$0.00</span></div>
+      <div class="notice">
+        ⚠ Enter the rebate manually per job — utility/manufacturer rebates vary by unit and program and aren't looked up automatically.
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARE OPTIONS -->
+  <div class="card" id="compareCard" style="display:none;">
+    <div class="card-head">
+      <div class="eyebrow">Side by side</div>
+      <h2>Compare options</h2>
+    </div>
+    <div class="card-body" id="compareRows"></div>
+  </div>
+
+</div>
+
+<div class="wrap" id="view-partsdb" style="display:none;">
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Source of truth</div>
+      <h2>Sync from Monday</h2>
+    </div>
+    <div class="card-body">
+      <div class="field">
+        <label for="mondayBoardId">Monday board ID <span style="font-weight:400;color:#9aabb8;">(parts &amp; pricing board)</span></label>
+        <input type="text" id="mondayBoardId" placeholder="e.g. 1234567890">
+      </div>
+      <div class="field">
+        <label for="mondayTokenPdb">Monday API token</label>
+        <input type="password" id="mondayTokenPdb" placeholder="paste personal API token">
+      </div>
+      <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:4px;" onclick="syncPartsFromMonday()">Sync from Monday</button>
+      <div id="mondaySyncStatus" style="font-size:12.5px;color:var(--muted);min-height:16px;margin-top:4px;"></div>
+      <div class="notice" style="background:#eef5fd;border-color:#c7dff5;color:#1e5fa8;margin-top:12px;">
+        Once synced, the list below is cached in this browser — quoting still works without a live Monday connection. Resync whenever pricing changes.
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Editable / backup</div>
+      <h2>Parts database</h2>
+    </div>
+    <div class="card-body">
+      <div class="notice" style="background:#eef5fd;border-color:#c7dff5;color:#1e5fa8;">
+        Edits here save to this browser once the tool is hosted as a live page. Once Monday sync is set up, treat this as the offline fallback — edit pricing in Monday instead.
+      </div>
+      <div style="margin-top:12px;">
+        <button class="btn btn-secondary" style="width:100%;" onclick="resetPartsDB()">Reset to original built-in list</button>
+      </div>
+    </div>
+  </div>
+  <div id="partsdb-sections"></div>
+</div>
+
+<div class="footer-bar">
+  <div class="wrap">
+    <div class="footer-grand">
+      <span class="lbl">Grand Total</span>
+      <span class="amt" id="footerGrand">$0.00</span>
+    </div>
+    <div class="btnrow">
+      <button class="btn btn-secondary" onclick="resetQuote()">New quote</button>
+      <button class="btn btn-primary" onclick="exportPDF()">Save as PDF</button>
+    </div>
+    <div class="btnrow" style="margin-top:8px;">
+      <button class="btn btn-secondary" style="background:#eaf3ff;color:var(--blue-dark);" onclick="emailToCustomer()">Email to customer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------------------------------------------------------
+   PARTS DATABASE — pulled from the Setton Diner workbook.
+   CREW3 / CREW5 cost+price restored (blank in the source
+   Parts Database tab; the quote sheet had them hardcoded
+   around the gap).
+--------------------------------------------------------- */
+const DEFAULT_DB = {
+  condenser: [
+    {brand:"ACiQ", group:"Standard Series Heat Pumps", id:"ACIQ-12-EHPD", desc:"Standard Series Heat Pump — 12k", cost:769.88, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pumps", id:"ACIQ-18-EHPD", desc:"Standard Series Heat Pump — 18k", cost:808.38, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pumps", id:"ACIQ-24-EHPD", desc:"Standard Series Heat Pump — 24k", cost:999.50, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pumps", id:"ACIQ-30-EHPD", desc:"Standard Series Heat Pump — 30k", cost:1294.40, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pumps", id:"ACIQ-36-EHPD", desc:"Standard Series Heat Pump — 36k", cost:1400.20, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pumps", id:"ACIQ-48-EHPD", desc:"Standard Series Heat Pump — 48k", cost:2014.76, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pumps", id:"ACIQ-60-EHPD", desc:"Standard Series Heat Pump — 60k", cost:2149.82, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pumps", id:"ACIQ-18-HPD", desc:"Extreme Series Heat Pump — 18k", cost:972.49, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pumps", id:"ACIQ-24-HPD", desc:"Extreme Series Heat Pump — 24k", cost:1184.09, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pumps", id:"ACIQ-30-HPD", desc:"Extreme Series Heat Pump — 30k", cost:1539.77, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pumps", id:"ACIQ-36-HPD", desc:"Extreme Series Heat Pump — 36k", cost:1935.97, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pumps", id:"ACIQ-42-HPD", desc:"Extreme Series Heat Pump — 42k", cost:2266.88, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pumps", id:"ACIQ-48-HPD", desc:"Extreme Series Heat Pump — 48k", cost:2380.23, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pumps", id:"ACIQ-60-HPD", desc:"Extreme Series Heat Pump — 60k", cost:2451.48, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pump (MZ)", id:"ES-18Z-M3C", desc:"Standard MZ Heat Pump — 18k / 3 zone", cost:1094.05, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pump (MZ)", id:"ES-27Z-M4C", desc:"Standard MZ Heat Pump — 27k / 4 zone", cost:1456.48, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pump (MZ)", id:"ES-36Z-M5C", desc:"Standard MZ Heat Pump — 36k / 5 zone", cost:1913.46, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pump (MZ)", id:"ES-48Z-M6C", desc:"Standard MZ Heat Pump — 48k / 6 zone", cost:2577.54, markup:33},
+    {brand:"ACiQ", group:"Standard Series Heat Pump (MZ)", id:"ES-55Z-M6C", desc:"Standard MZ Heat Pump — 55k / 6 zone", cost:2721.61, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (MZ)", id:"ACIQ-18Z-HH-M3C", desc:"Extreme MZ Heat Pump — 18k / 3 zone", cost:1393.45, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (MZ)", id:"ACIQ-27Z-HH-M4C", desc:"Extreme MZ Heat Pump — 27k / 4 zone", cost:2003.50, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (MZ)", id:"ACIQ-36Z-HH-M5C", desc:"Extreme MZ Heat Pump — 36k / 5 zone", cost:2683.34, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (MZ)", id:"ACIQ-48Z-HH-M6C", desc:"Extreme MZ Heat Pump — 48k / 6 zone", cost:2843.17, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (MZ)", id:"ACIQ-55Z-HH-M6C", desc:"Extreme MZ Heat Pump — 55k / 6 zone", cost:2969.23, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (SZ)", id:"ACIQ-09ZPL-HP230C", desc:"Extreme SZ Heat Pump — 9k", cost:738.37, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (SZ)", id:"ACIQ-12ZPL-HP230C", desc:"Extreme SZ Heat Pump — 12k", cost:819.41, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (SZ)", id:"ACIQ-18ZPL-HP230C", desc:"Extreme SZ Heat Pump — 18k", cost:963.48, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (SZ)", id:"ACIQ-24ZPL-HP230C", desc:"Extreme SZ Heat Pump — 24k", cost:1170.59, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (SZ)", id:"ACIQ-36ZPL-HP230C", desc:"Extreme SZ Heat Pump — 36k", cost:2017.01, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (SZ)", id:"ACIQ-48ZPL-HP230C", desc:"Extreme SZ Heat Pump — 48k", cost:2260.13, markup:33},
+    {brand:"ACiQ", group:"Extreme Series Heat Pump (SZ)", id:"ACIQ-60ZPL-HP230C", desc:"Extreme SZ Heat Pump — 60k", cost:2435.72, markup:33},
+    {brand:"Carrier", group:"Multi Zone", id:"38MGHBQ24CA3", desc:"38MGHBQ24CA3", cost:1800.0, markup:33},
+    {brand:"Carrier", group:"Multi Zone", id:"38MGHBQ30DA3", desc:"38MGHBQ30DA3", cost:1500.0, markup:33},
+    {brand:"Carrier", group:"Multi Zone", id:"38MGHBQ36DA3", desc:"38MGHBQ36DA3", cost:2400.0, markup:33},
+    {brand:"Carrier", group:"Multi Zone", id:"38MGHBQ48EA3", desc:"38MGHBQ48EA3", cost:2800.0, markup:33},
+    {brand:"Carrier", group:"Multi Zone", id:"38MGRBQ18BA3", desc:"38MGRBQ18BA3", cost:1109.52, markup:33},
+    {brand:"Carrier", group:"Single Zone", id:"38MARBQ06AA3", desc:"38MARBQ06AA3", cost:681.93, markup:33},
+    {brand:"Carrier", group:"Single Zone", id:"38MARBQ09AA3", desc:"38MARBQ09AA3", cost:701.2, markup:33},
+    {brand:"Carrier", group:"Single Zone", id:"38MARBQ12AA3", desc:"38MARBQ12AA3", cost:715.66, markup:33},
+    {brand:"Carrier", group:"Single Zone", id:"38MARBQ18AA3", desc:"38MARBQ18AA3", cost:963.86, markup:33},
+    {brand:"Carrier", group:"Single Zone", id:"38MARBQ24AA3", desc:"38MARBQ24AA3", cost:1130.12, markup:33},
+    {brand:"Carrier", group:"Single Zone", id:"38MARBQ30AA3", desc:"38MARBQ30AA3", cost:1703.61, markup:33},
+    {brand:"Carrier", group:"Single Zone", id:"38MARBQ36AA3", desc:"38MARBQ36AA3", cost:2012.05, markup:33},
+    {brand:"Comfort Star", group:"Single-Zone Outdoor (Condenser)", id:"CPH18CD", desc:"CPH18CD", cost:1031.18, markup:33},
+    {brand:"Comfort Star", group:"Single-Zone Outdoor (Condenser)", id:"CPH24CD", desc:"CPH24CD", cost:1282.89, markup:33},
+    {brand:"Comfort Star", group:"Single-Zone Outdoor (Condenser)", id:"CPH30CD", desc:"CPH30CD", cost:1791.96, markup:33},
+    {brand:"Comfort Star", group:"Single-Zone Outdoor (Condenser)", id:"CPH36CD", desc:"CPH36CD", cost:1729.12, markup:33},
+    {brand:"Comfort Star", group:"Single-Zone Outdoor (Condenser)", id:"CPH48CD", desc:"CPH48CD", cost:2479.97, markup:33},
+    {brand:"Comfort Star", group:"Single-Zone Outdoor (Condenser)", id:"CPH60CD", desc:"CPH60CD", cost:2588.67, markup:33},
+    {brand:"Daikin", group:"Accessory / Branch Box", id:"AZAI6WSCDKB-MQ", desc:"AZAI6WSCDKB-MQ", cost:202.0, markup:33},
+    {brand:"Daikin", group:"Accessory / Branch Box", id:"BYFQ60B3W1-MQ", desc:"BYFQ60B3W1-MQ", cost:272.0, markup:33},
+    {brand:"Daikin", group:"Ceiling Cassette (4-Way)", id:"FFQ18Q2VJU-MQ", desc:"FFQ18Q2VJU-MQ", cost:968.0, markup:33},
+    {brand:"Daikin", group:"Ducted (Concealed)", id:"FDMQ18RVJU-MQ", desc:"FDMQ18RVJU-MQ", cost:1089.0, markup:33},
+    {brand:"Daikin", group:"Ducted (Concealed)", id:"FDMQ24RVJU-MQ", desc:"FDMQ24RVJU-MQ", cost:1182.0, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (2-Zone)", id:"2MXL18NMVJU-MQ", desc:"2MXL18NMVJU-MQ", cost:1966.0, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (2-Zone)", id:"2MXS18NMVJU-MQ", desc:"2MXS18NMVJU-MQ", cost:1748.0, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (3-Zone)", id:"3MXL24RMVJU-MQ", desc:"3MXL24RMVJU-MQ", cost:2446.0, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (3-Zone)", id:"3MXS24RMVJU-MQ", desc:"3MXS24RMVJU-MQ", cost:2254.0, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (4-Zone)", id:"4MXL36TVJU-MQ", desc:"4MXL36TVJU-MQ", cost:3299.0, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (4-Zone)", id:"4MXS36RMVJU-MQ", desc:"4MXS36RMVJU-MQ", cost:2558.0, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (5-Zone)", id:"5MXS48TVJU-MQ", desc:"5MXS48TVJU-MQ", cost:3439.0, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (Commercial)", id:"38MURAQ36AB3", desc:"38MURAQ36AB3", cost:2645.0, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (Commercial)", id:"38MURAQ48AB3", desc:"38MURAQ48AB3", cost:2896.25, markup:33},
+    {brand:"Daikin", group:"Multi-Zone Outdoor (Commercial)", id:"38MURAQ60AB3", desc:"38MURAQ60AB3", cost:3440.0, markup:33},
+    {brand:"Daikin", group:"Single-Zone Outdoor", id:"RX09BXVJU-MQ", desc:"RX09BXVJU-MQ", cost:600.0, markup:33},
+    {brand:"Daikin", group:"Single-Zone Outdoor", id:"RX18BXVJU-MQ", desc:"RX18BXVJU-MQ", cost:1125.0, markup:33},
+    {brand:"Daikin", group:"Single-Zone Outdoor", id:"RX24BXVJU-MQ", desc:"RX24BXVJU-MQ", cost:1194.0, markup:33},
+    {brand:"Daikin", group:"Single-Zone Outdoor", id:"RX36WMVJU-MQ", desc:"RX36WMVJU-MQ", cost:2381.0, markup:33},
+    {brand:"Daikin", group:"Single-Zone Outdoor", id:"RXL18UMVJU-MQ", desc:"RXL18UMVJU-MQ", cost:1484.0, markup:33},
+    {brand:"Daikin", group:"Single-Zone Outdoor", id:"RXL24UMVJU-MQ", desc:"RXL24UMVJU-MQ", cost:1775.0, markup:33},
+    {brand:"Daikin", group:"Single-Zone Outdoor", id:"RXS24LVJU-MQ", desc:"RXS24LVJU-MQ", cost:1613.0, markup:33},
+    {brand:"Mitsubishi", group:"Branch/Distribution Box", id:"PAC-MKA32BC", desc:"PAC-MKA32BC", cost:386.0, markup:33},
+    {brand:"Mitsubishi", group:"Branch/Distribution Box", id:"PAC-MKA52BC", desc:"PAC-MKA52BC", cost:529.5, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-2C20NA4-U1", desc:"MXZ-2C20NA4-U1", cost:1450.0, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-2C20NAHZ4-U1", desc:"MXZ-2C20NAHZ4-U1", cost:1987.0, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-3C24NA4-U1", desc:"MXZ-3C24NA4-U1", cost:1993.0, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-3C24NA4-U1", desc:"MXZ-3C24NA4-U1", cost:2092.65, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-3C24NAHZ4-U1", desc:"MXZ-3C24NAHZ4-U1", cost:2762.5, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-3C30NA4-U1", desc:"MXZ-3C30NA4-U1", cost:2241.0, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-3C30NA4-U1", desc:"MXZ-3C30NA4-U1", cost:2353.05, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-3C30NAHZ4-U1", desc:"MXZ-3C30NAHZ4-U1", cost:2917.5, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-4C36NA3-U1", desc:"MXZ-4C36NA3-U1", cost:2626.58, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-4C36NA4-U1", desc:"MXZ-4C36NA4-U1", cost:2501.5, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-5C42NA4-U1", desc:"MXZ-5C42NA4-U1", cost:3039.0, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-SM120TAM-U1", desc:"MXZ-SM120TAM-U1", cost:5842.73, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-SM36NAM2-U1", desc:"MXZ-SM36NAM2-U1", cost:3026.0, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-SM36NAMHZ2-U1", desc:"MXZ-SM36NAMHZ2-U1", cost:3309.5, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-SM42NAMHZ2-U1", desc:"MXZ-SM42NAMHZ2-U1", cost:4037.5, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-SM48NAM2-U1", desc:"MXZ-SM48NAM2-U1", cost:3517.5, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-SM48NAMHZ2-U1", desc:"MXZ-SM48NAMHZ2-U1", cost:4400.0, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-SM60NAM2-U1", desc:"MXZ-SM60NAM2-U1", cost:4467.0, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-SM72TAM-U1", desc:"MXZ-SM72TAM-U1", cost:4591.13, markup:33},
+    {brand:"Mitsubishi", group:"Multi-Zone Outdoor", id:"MXZ-SM96TAM-U1", desc:"MXZ-SM96TAM-U1", cost:5168.63, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-A12NKA7", desc:"PUZ-A12NKA7", cost:1501.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-A18NKA7", desc:"PUZ-A18NKA7", cost:1808.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-A24NHA7", desc:"PUZ-A24NHA7", cost:2078.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-A30NHA7", desc:"PUZ-A30NHA7", cost:2392.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-A36NKA7", desc:"PUZ-A36NKA7", cost:2541.5, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-A42NKA7", desc:"PUZ-A42NKA7", cost:2881.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-HA24NHA1", desc:"PUZ-HA24NHA1", cost:3247.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-HA30NKA", desc:"PUZ-HA30NKA", cost:4015.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-HA36NKA", desc:"PUZ-HA36NKA", cost:4400.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Heat Pump)", id:"PUZ-HA42NKA1", desc:"PUZ-HA42NKA1", cost:4752.5, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Standard)", id:"PUY-A12NKA7", desc:"PUY-A12NKA7", cost:1379.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Standard)", id:"PUY-A18NKA7", desc:"PUY-A18NKA7", cost:1655.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Standard)", id:"PUY-A24NHA7", desc:"PUY-A24NHA7", cost:1908.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Standard)", id:"PUY-A30NHA7", desc:"PUY-A30NHA7", cost:2194.5, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Standard)", id:"PUY-A36NKA7", desc:"PUY-A36NKA7", cost:2334.0, markup:33},
+    {brand:"Mitsubishi", group:"P-Series Outdoor (Standard)", id:"PUY-A42NKA7", desc:"PUY-A42NKA7", cost:2644.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Hyper-Heat)", id:"MUFZ-KJ09NAHZ-U1", desc:"MUFZ-KJ09NAHZ-U1", cost:1028.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Hyper-Heat)", id:"MUFZ-KJ12NAHZ-U1", desc:"MUFZ-KJ12NAHZ-U1", cost:1111.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Hyper-Heat)", id:"MUFZ-KJ15NAHZ-U1", desc:"MUFZ-KJ15NAHZ-U1", cost:1366.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Hyper-Heat)", id:"MUFZ-KJ18NAHZ-U1", desc:"MUFZ-KJ18NAHZ-U1", cost:1552.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA09NA2.MX", desc:"SUZ-KA09NA2.MX", cost:862.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA09NAHZ.TH", desc:"SUZ-KA09NAHZ.TH", cost:1133.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA12NA2.MX", desc:"SUZ-KA12NA2.MX", cost:986.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA12NAHZ.TH", desc:"SUZ-KA12NAHZ.TH", cost:1333.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA15NA2.MX", desc:"SUZ-KA15NA2.MX", cost:1172.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA15NAHZ.TH", desc:"SUZ-KA15NAHZ.TH", cost:1566.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA18NA2.TH", desc:"SUZ-KA18NA2.TH", cost:1496.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA18NAHZ.TH", desc:"SUZ-KA18NAHZ.TH", cost:1799.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA24NA2.TH", desc:"SUZ-KA24NA2.TH", cost:1689.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA24NAHZ", desc:"SUZ-KA24NAHZ", cost:2276.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA30NA2.TH", desc:"SUZ-KA30NA2.TH", cost:2034.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA30NAHZ", desc:"SUZ-KA30NAHZ", cost:2819.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA36NA2.TH", desc:"SUZ-KA36NA2.TH", cost:2207.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (S-Series)", id:"SUZ-KA36NAHZ", desc:"SUZ-KA36NAHZ", cost:3028.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard)", id:"MUY-GS09NA-U1", desc:"MUY-GS09NA-U1", cost:745.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard)", id:"MUY-GS12NA-U1", desc:"MUY-GS12NA-U1", cost:771.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard)", id:"MUY-GS15NA-U1", desc:"MUY-GS15NA-U1", cost:934.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard)", id:"MUY-GS18NA-U1", desc:"MUY-GS18NA-U1", cost:1134.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard)", id:"MUY-GS24NA-U1", desc:"MUY-GS24NA-U1", cost:1330.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard)", id:"MUY-GS30NA2-U1", desc:"MUY-GS30NA2-U1", cost:1668.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard)", id:"MUY-GS36NA2-U1", desc:"MUY-GS36NA2-U1", cost:2186.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS06NA-U1", desc:"MUZ-FS06NA-U1", cost:885.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS06NAH-U1", desc:"MUZ-FS06NAH-U1", cost:949.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS09NA-U1", desc:"MUZ-FS09NA-U1", cost:973.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS09NAH-U1", desc:"MUZ-FS09NAH-U1", cost:1102.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS12NA-U1", desc:"MUZ-FS12NA-U1", cost:1057.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS12NAH-U1", desc:"MUZ-FS12NAH-U1", cost:1211.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS15NA-U1", desc:"MUZ-FS15NA-U1", cost:1191.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS15NAH-U1", desc:"MUZ-FS15NAH-U1", cost:1381.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS18NA-U1", desc:"MUZ-FS18NA-U1", cost:1534.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-FS18NAH-U1", desc:"MUZ-FS18NAH-U1", cost:1646.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS09NA-U1", desc:"MUZ-GS09NA-U1", cost:836.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS09NAHZ-U1", desc:"MUZ-GS09NAHZ-U1", cost:931.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS12NA-U1", desc:"MUZ-GS12NA-U1", cost:906.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS12NAHZ-U1", desc:"MUZ-GS12NAHZ-U1", cost:1048.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS15NA-U1", desc:"MUZ-GS15NA-U1", cost:1089.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS15NAHZ-U1", desc:"MUZ-GS15NAHZ-U1", cost:1235.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS18NA-U1", desc:"MUZ-GS18NA-U1", cost:1381.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS18NAHZ-U1", desc:"MUZ-GS18NAHZ-U1", cost:1503.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS24NA-U1", desc:"MUZ-GS24NA-U1", cost:1559.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS24NAHZ-U1", desc:"MUZ-GS24NAHZ-U1", cost:1837.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS30NA2-U1", desc:"MUZ-GS30NA2-U1", cost:1854.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-GS36NA2-U1", desc:"MUZ-GS36NA2-U1", cost:2347.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-HM09NA-U2", desc:"MUZ-HM09NA-U2", cost:625.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-HM12NA-U2", desc:"MUZ-HM12NA-U2", cost:677.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-HM15NA-U2", desc:"MUZ-HM15NA-U2", cost:831.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-HM18NA-U2", desc:"MUZ-HM18NA-U2", cost:1040.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-HM24NA-U2", desc:"MUZ-HM24NA-U2", cost:1115.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-JP09WA-U1", desc:"MUZ-JP09WA-U1", cost:613.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-JP12WA-U1", desc:"MUZ-JP12WA-U1", cost:648.0, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-WR09NA-U2", desc:"MUZ-WR09NA-U2", cost:506.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-WR12NA-U2", desc:"MUZ-WR12NA-U2", cost:562.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-WR18NA-U2", desc:"MUZ-WR18NA-U2", cost:853.5, markup:33},
+    {brand:"Mitsubishi", group:"Single-Zone Outdoor (Standard/Hyper-Heat)", id:"MUZ-WR24NA-U1", desc:"MUZ-WR24NA-U1", cost:988.5, markup:33},
+  ],
+  indoor: [
+    {brand:"ACiQ", group:"Wall Mount", id:"ACIQ-06W-HH-MD", desc:"Wall Mount — 6k", cost:272.39, markup:33},
+    {brand:"ACiQ", group:"Wall Mount", id:"ACIQ-09W-HH-MD", desc:"Wall Mount — 9k", cost:288.14, markup:33},
+    {brand:"ACiQ", group:"Wall Mount", id:"ACIQ-12W-HH-MD", desc:"Wall Mount — 12k", cost:308.40, markup:33},
+    {brand:"ACiQ", group:"Wall Mount", id:"ACIQ-18W-HH-MD", desc:"Wall Mount — 18k", cost:434.47, markup:33},
+    {brand:"ACiQ", group:"Wall Mount", id:"ACIQ-24W-HH-MD", desc:"Wall Mount — 24k", cost:504.25, markup:33},
+    {brand:"ACiQ", group:"Wall / Slim Cassette", id:"SCC-0612-HH-MB", desc:"Slim Ceiling Cassette — 6/12k", cost:607.80, markup:33},
+    {brand:"ACiQ", group:"Wall / Slim Cassette", id:"SCC-18-HH-MB", desc:"Slim Ceiling Cassette — 18k", cost:655.08, markup:33},
+    {brand:"ACiQ", group:"Ceiling Cassette", id:"ACIQ-09CC-HH-MC", desc:"Ceiling Cassette — 9k (+ grille)", cost:470.49, markup:33},
+    {brand:"ACiQ", group:"Ceiling Cassette", id:"ACIQ-12CC-HH-MC", desc:"Ceiling Cassette — 12k (+ grille)", cost:499.75, markup:33},
+    {brand:"ACiQ", group:"Ceiling Cassette", id:"ACIQ-18CC-HH-MC", desc:"Ceiling Cassette — 18k (+ grille)", cost:515.51, markup:33},
+    {brand:"ACiQ", group:"Ceiling Cassette", id:"ACIQ-24CC-HH-MC", desc:"Ceiling Cassette — 24k (+ grille)", cost:621.31, markup:33},
+    {brand:"ACiQ", group:"Ceiling Cassette", id:"ACIQ-36CC-HH-MC", desc:"Ceiling Cassette — 36k (+ grille)", cost:704.60, markup:33},
+    {brand:"ACiQ", group:"Ceiling Cassette", id:"ACIQ-48CC-HH-MC", desc:"Ceiling Cassette — 48k (+ grille)", cost:889.19, markup:33},
+    {brand:"ACiQ", group:"Standard Air Handler", id:"ACIQ-12-AHD", desc:"Air Handler — 12k", cost:934.22, markup:33},
+    {brand:"ACiQ", group:"Standard Air Handler", id:"ACIQ-18-AHD", desc:"Air Handler — 18k", cost:943.56, markup:33},
+    {brand:"ACiQ", group:"Standard Air Handler", id:"ACIQ-24-AHD", desc:"Air Handler — 24k", cost:952.23, markup:33},
+    {brand:"ACiQ", group:"Standard Air Handler", id:"ACIQ-30-AHD", desc:"Air Handler — 30k", cost:1060.28, markup:33},
+    {brand:"ACiQ", group:"Standard Air Handler", id:"ACIQ-36-AHD", desc:"Air Handler — 36k", cost:1105.30, markup:33},
+    {brand:"ACiQ", group:"Standard Air Handler", id:"ACIQ-42-AHD", desc:"Air Handler — 42k", cost:1175.09, markup:33},
+    {brand:"ACiQ", group:"Standard Air Handler", id:"ACIQ-48-AHD", desc:"Air Handler — 48k", cost:1233.84, markup:33},
+    {brand:"ACiQ", group:"Standard Air Handler", id:"ACIQ-60-AHD", desc:"Air Handler — 60k", cost:1269.63, markup:33},
+    {brand:"ACiQ", group:"Concealed Duct", id:"ACIQ-09CD-HH-MC", desc:"Concealed Duct — 9k", cost:571.79, markup:33},
+    {brand:"ACiQ", group:"Concealed Duct", id:"ACIQ-12CD-HH-MC", desc:"Concealed Duct — 12k", cost:614.56, markup:33},
+    {brand:"ACiQ", group:"Concealed Duct", id:"ACIQ-18CD-HH-MC", desc:"Concealed Duct — 18k", cost:691.10, markup:33},
+    {brand:"ACiQ", group:"Concealed Duct", id:"ACIQ-24CD-HH-MC", desc:"Concealed Duct — 24k", cost:769.88, markup:33},
+    {brand:"ACiQ", group:"Concealed Duct", id:"ACIQ-36CD-HH-MC", desc:"Concealed Duct — 36k", cost:848.67, markup:33},
+    {brand:"ACiQ", group:"Concealed Duct", id:"ACIQ-48CD-HH-MC", desc:"Concealed Duct — 48k", cost:1069.28, markup:33},
+    {brand:"ACiQ", group:"Concealed Duct", id:"ACIQ-60CD-HH-MC", desc:"Concealed Duct — 60k", cost:1474.49, markup:33},
+    {brand:"ACiQ", group:"Floor / Ceiling Mount", id:"ACIQ-09FM-HH-MD", desc:"Floor Mount — 9k", cost:380.44, markup:33},
+    {brand:"ACiQ", group:"Floor / Ceiling Mount", id:"ACIQ-12FM-HH-MD", desc:"Floor Mount — 12k", cost:405.20, markup:33},
+    {brand:"ACiQ", group:"Floor / Ceiling Mount", id:"ACIQ-18FM-HH-MD", desc:"Floor/Ceiling Mount — 18k", cost:513.26, markup:33},
+    {brand:"ACiQ", group:"Floor / Ceiling Mount", id:"ACIQ-24FM-HH-MD", desc:"Floor/Ceiling Mount — 24k", cost:601.05, markup:33},
+    {brand:"ACiQ", group:"Floor / Ceiling Mount", id:"ACIQ-36FM-HH-MD", desc:"Floor/Ceiling Mount — 36k", cost:679.84, markup:33},
+    {brand:"ACiQ", group:"Floor / Ceiling Mount", id:"ACIQ-48FM-HH-MD", desc:"Floor/Ceiling Mount — 48k", cost:853.18, markup:33},
+    {brand:"ACiQ", group:"Floor / Ceiling Mount", id:"ACIQ-60FM-HH-MD", desc:"Floor/Ceiling Mount — 60k", cost:911.71, markup:33},
+    {brand:"Carrier", group:"1 Way Cassettes", id:"40MCCAQ09XA3", desc:"40MCCAQ09XA3", cost:648.75, markup:33},
+    {brand:"Carrier", group:"1 Way Cassettes", id:"40MCCAQ18XA3", desc:"40MCCAQ18XA3", cost:788.75, markup:33},
+    {brand:"Carrier", group:"4 Way Cassettes", id:"40MBCAQ24XA3", desc:"40MBCAQ24XA3", cost:563.41, markup:33},
+    {brand:"Carrier", group:"4 Way Cassettes", id:"40MBCAQ36XA3", desc:"40MBCAQ36XA3", cost:1558.54, markup:33},
+    {brand:"Carrier", group:"4 Way Cassettes", id:"40MBCAQ48XA3", desc:"40MBCAQ48XA3", cost:1759.96, markup:33},
+    {brand:"Carrier", group:"4 Way Cassettes", id:"40MBCQ09---3", desc:"40MBCQ09---3", cost:481.71, markup:33},
+    {brand:"Carrier", group:"4 Way Cassettes", id:"40MBCQ12---3", desc:"40MBCQ12---3", cost:519.51, markup:33},
+    {brand:"Carrier", group:"4 Way Cassettes", id:"40MBCQ18---3", desc:"40MBCQ18---3", cost:545.12, markup:33},
+    {brand:"Carrier", group:"Ducted (Low Static)", id:"40MBDQ09---3", desc:"40MBDQ09---3", cost:454.43, markup:33},
+    {brand:"Carrier", group:"Ducted (Low Static)", id:"40MBDQ12---3", desc:"40MBDQ12---3", cost:479.75, markup:33},
+    {brand:"Carrier", group:"Ducted (Low Static)", id:"40MBDQ18---3", desc:"40MBDQ18---3", cost:545.57, markup:33},
+    {brand:"Carrier", group:"Ducted (Low Static)", id:"40MBDQ24---3", desc:"40MBDQ24---3", cost:703.8, markup:33},
+    {brand:"Carrier", group:"Ducted (Low Static)", id:"40MBDQ36---3", desc:"40MBDQ36---3", cost:830.38, markup:33},
+    {brand:"Carrier", group:"Ducted (Low Static)", id:"40MBDQ48---3", desc:"40MBDQ48---3", cost:1011.39, markup:33},
+    {brand:"Carrier", group:"Ducted (Low Static)", id:"40MBDQ58---3", desc:"40MBDQ58---3", cost:1321.52, markup:33},
+    {brand:"Carrier", group:"Mp Ahu", id:"40MBABQ18XB3", desc:"40MBABQ18XB3", cost:1175.15, markup:33},
+    {brand:"Carrier", group:"Mp Ahu", id:"40MBABQ24XB3", desc:"40MBABQ24XB3", cost:1194.08, markup:33},
+    {brand:"Carrier", group:"Mp Ahu", id:"40MBABQ30XB3", desc:"40MBABQ30XB3", cost:1360.95, markup:33},
+    {brand:"Carrier", group:"Mp Ahu", id:"40MBABQ36XA3", desc:"40MBABQ36XA3", cost:1285.21, markup:33},
+    {brand:"Carrier", group:"Mp Ahu", id:"40MBABQ48XA3", desc:"40MBABQ48XA3", cost:1508.88, markup:33},
+    {brand:"Carrier", group:"Wall Mount", id:"40MAHBQ06XA3", desc:"40MAHBQ06XA3", cost:259.49, markup:33},
+    {brand:"Carrier", group:"Wall Mount", id:"40MAHBQ09XA3", desc:"40MAHBQ09XA3", cost:269.62, markup:33},
+    {brand:"Carrier", group:"Wall Mount", id:"40MAHBQ12XA3", desc:"40MAHBQ12XA3", cost:278.48, markup:33},
+    {brand:"Carrier", group:"Wall Mount", id:"40MAHBQ18XA3", desc:"40MAHBQ18XA3", cost:340.51, markup:33},
+    {brand:"Carrier", group:"Wall Mount", id:"40MAHBQ24XA3", desc:"40MAHBQ24XA3", cost:444.3, markup:33},
+    {brand:"Carrier", group:"Wall Mount", id:"40MAHBQ30XA3", desc:"40MAHBQ30XA3", cost:689.87, markup:33},
+    {brand:"Carrier", group:"Wall Mount", id:"40MAHBQ36XA3", desc:"40MAHBQ36XA3", cost:770.89, markup:33},
+    {brand:"Comfort Star", group:"Air Handler (Ducted)", id:"AHU36-SG2", desc:"AHU36-SG2", cost:1112.58, markup:33},
+    {brand:"Comfort Star", group:"Air Handler (Ducted)", id:"AHU48-SG2", desc:"AHU48-SG2", cost:1165.14, markup:33},
+    {brand:"Comfort Star", group:"Air Handler (Ducted)", id:"AHU60-SG2", desc:"AHU60-SG2", cost:1296.55, markup:33},
+    {brand:"Daikin", group:"Ceiling Cassette (4-Way)", id:"FFQ18Q2VJU-MQ", desc:"FFQ18Q2VJU-MQ", cost:968.0, markup:33},
+    {brand:"Daikin", group:"Ducted (Concealed)", id:"FDMQ18RVJU-MQ", desc:"FDMQ18RVJU-MQ", cost:1089.0, markup:33},
+    {brand:"Daikin", group:"Ducted (Concealed)", id:"FDMQ24RVJU-MQ", desc:"FDMQ24RVJU-MQ", cost:1182.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"CTXS07WVJU-MQ", desc:"CTXS07WVJU-MQ", cost:359.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTX09BXVJU-MQ", desc:"FTX09BXVJU-MQ", cost:331.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTX18BXVJU-MQ", desc:"FTX18BXVJU-MQ", cost:438.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTX18UVJU-MQ", desc:"FTX18UVJU-MQ", cost:473.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTX24BXVJU-MQ", desc:"FTX24BXVJU-MQ", cost:480.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTX24UVJU-MQ", desc:"FTX24UVJU-MQ", cost:514.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTX36NWJU-MQ", desc:"FTX36NWJU-MQ", cost:813.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTXS09WVJU-MQ", desc:"FTXS09WVJU-MQ", cost:405.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTXS12WVJU-MQ", desc:"FTXS12WVJU-MQ", cost:414.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTXS15WVJU-MQ", desc:"FTXS15WVJU-MQ", cost:464.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTXS18WVJU-MQ", desc:"FTXS18WVJU-MQ", cost:488.0, markup:33},
+    {brand:"Daikin", group:"Wall Mount", id:"FTXS24LVJU-MQ", desc:"FTXS24LVJU-MQ", cost:600.0, markup:33},
+    {brand:"Mitsubishi", group:"Cassette Panel / Accessory", id:"MLP-444WU", desc:"MLP-444WU", cost:148.5, markup:33},
+    {brand:"Mitsubishi", group:"Cassette Panel / Accessory", id:"MLP-448WU", desc:"MLP-448WU", cost:148.5, markup:33},
+    {brand:"Mitsubishi", group:"Cassette Panel / Accessory", id:"PLP-41EAEU", desc:"PLP-41EAEU", cost:357.0, markup:33},
+    {brand:"Mitsubishi", group:"Cassette Panel / Accessory", id:"SLP-18FAEU", desc:"SLP-18FAEU", cost:0.0, markup:33},
+    {brand:"Mitsubishi", group:"Cassette Panel / Accessory", id:"SLP-18FAU", desc:"SLP-18FAU", cost:171.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, Compact)", id:"MLZ-KP09NA2-U1", desc:"MLZ-KP09NA2-U1", cost:635.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, Compact)", id:"MLZ-KP09NA2-U1-KIT", desc:"MLZ-KP09NA2-U1-KIT", cost:822.68, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, Compact)", id:"MLZ-KP12NA2-U1", desc:"MLZ-KP12NA2-U1", cost:737.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, Compact)", id:"MLZ-KP12NA2-U1-KIT", desc:"MLZ-KP12NA2-U1-KIT", cost:929.78, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, Compact)", id:"MLZ-KP18NA2-U1", desc:"MLZ-KP18NA2-U1", cost:1126.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, Compact)", id:"MLZ-KP18NA2-U1-KIT", desc:"MLZ-KP18NA2-U1-KIT", cost:1338.23, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, Compact)", id:"MLZ-KY06NA-U1", desc:"MLZ-KY06NA-U1", cost:607.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, Compact)", id:"MLZ-KY06NA-U1-KIT", desc:"MLZ-KY06NA-U1-KIT", cost:793.28, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF09NA.TH", desc:"SLZ-KF09NA.TH", cost:582.23, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF09NA.TH-3D-KIT", desc:"SLZ-KF09NA.TH-3D-KIT", cost:807.45, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF09NA.TH-KIT", desc:"SLZ-KF09NA.TH-KIT", cost:761.78, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF09NA1", desc:"SLZ-KF09NA1", cost:554.5, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF09NA1-3D-KIT", desc:"SLZ-KF09NA1-3D-KIT", cost:807.45, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF09NA1-KIT", desc:"SLZ-KF09NA1-KIT", cost:761.78, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF12NA.TH", desc:"SLZ-KF12NA.TH", cost:688.8, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF12NA.TH-3D-KIT", desc:"SLZ-KF12NA.TH-3D-KIT", cost:914.03, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF12NA.TH-KIT", desc:"SLZ-KF12NA.TH-KIT", cost:868.35, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF12NA1", desc:"SLZ-KF12NA1", cost:656.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF12NA1-3D-KIT", desc:"SLZ-KF12NA1-3D-KIT", cost:914.03, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF12NA1-KIT", desc:"SLZ-KF12NA1-KIT", cost:868.35, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF15NA.TH", desc:"SLZ-KF15NA.TH", cost:857.33, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF15NA.TH-3D-KIT", desc:"SLZ-KF15NA.TH-3D-KIT", cost:1082.55, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF15NA.TH-KIT", desc:"SLZ-KF15NA.TH-KIT", cost:1036.88, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF15NA1", desc:"SLZ-KF15NA1", cost:816.5, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF15NA1-3D-KIT", desc:"SLZ-KF15NA1-3D-KIT", cost:1082.55, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF15NA1-KIT", desc:"SLZ-KF15NA1-KIT", cost:1036.88, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF18NA.TH", desc:"SLZ-KF18NA.TH", cost:1002.23, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF18NA.TH-3D-KIT", desc:"SLZ-KF18NA.TH-3D-KIT", cost:1227.45, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF18NA.TH-KIT", desc:"SLZ-KF18NA.TH-KIT", cost:1181.78, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF18NA1", desc:"SLZ-KF18NA1", cost:954.5, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF18NA1-3D-KIT", desc:"SLZ-KF18NA1-3D-KIT", cost:1227.45, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (1-Way, S-Series)", id:"SLZ-KF18NA1-KIT", desc:"SLZ-KF18NA1-KIT", cost:1181.78, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A12EA8", desc:"PLA-A12EA8", cost:1066.5, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A12EA8-3D-KIT", desc:"PLA-A12EA8-3D-KIT", cost:1494.68, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A18EA8", desc:"PLA-A18EA8", cost:1174.5, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A18EA8-3D-KIT", desc:"PLA-A18EA8-3D-KIT", cost:1608.08, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A24EA8", desc:"PLA-A24EA8", cost:1467.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A24EA8-3D-KIT", desc:"PLA-A24EA8-3D-KIT", cost:1915.2, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A30EA8", desc:"PLA-A30EA8", cost:1825.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A30EA8-3D-KIT", desc:"PLA-A30EA8-3D-KIT", cost:2291.1, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A36EA8", desc:"PLA-A36EA8", cost:2127.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A36EA8-3D-KIT", desc:"PLA-A36EA8-3D-KIT", cost:2608.2, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A42EA8", desc:"PLA-A42EA8", cost:2387.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Cassette (4-Way)", id:"PLA-A42EA8-3D-KIT", desc:"PLA-A42EA8-3D-KIT", cost:2881.2, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Suspended", id:"PCA-A24KA8", desc:"PCA-A24KA8", cost:1005.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Suspended", id:"PCA-A30KA8", desc:"PCA-A30KA8", cost:1190.5, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Suspended", id:"PCA-A36KA8", desc:"PCA-A36KA8", cost:1372.0, markup:33},
+    {brand:"Mitsubishi", group:"Ceiling Suspended", id:"PCA-A42KA8", desc:"PCA-A42KA8", cost:1638.0, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A09AA8", desc:"PEAD-A09AA8", cost:927.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A09AA9", desc:"PEAD-A09AA9", cost:927.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A12AA8", desc:"PEAD-A12AA8", cost:953.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A12AA9", desc:"PEAD-A12AA9", cost:953.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A15AA8", desc:"PEAD-A15AA8", cost:1098.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A15AA9", desc:"PEAD-A15AA9", cost:1098.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A18AA8", desc:"PEAD-A18AA8", cost:1149.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A18AA9", desc:"PEAD-A18AA9", cost:1149.0, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A24AA8", desc:"PEAD-A24AA8", cost:1563.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A24AA9", desc:"PEAD-A24AA9", cost:1563.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A30AA8", desc:"PEAD-A30AA8", cost:1773.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A30AA9", desc:"PEAD-A30AA9", cost:1773.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A36AA8", desc:"PEAD-A36AA8", cost:1984.0, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A36AA9", desc:"PEAD-A36AA9", cost:1984.0, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A42AA7", desc:"PEAD-A42AA7", cost:2266.0, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (Concealed)", id:"PEAD-A42AA9", desc:"PEAD-A42AA9", cost:2266.0, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (S-Series)", id:"SEZ-KD09NA4R1.TH", desc:"SEZ-KD09NA4R1.TH", cost:716.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (S-Series)", id:"SEZ-KD12NA4R1.TH", desc:"SEZ-KD12NA4R1.TH", cost:774.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (S-Series)", id:"SEZ-KD15NA4R1.TH", desc:"SEZ-KD15NA4R1.TH", cost:894.5, markup:33},
+    {brand:"Mitsubishi", group:"Ducted (S-Series)", id:"SEZ-KD18NA4R1.TH", desc:"SEZ-KD18NA4R1.TH", cost:1004.0, markup:33},
+    {brand:"Mitsubishi", group:"Floor Mounted", id:"MFZ-KJ09NA-U1", desc:"MFZ-KJ09NA-U1", cost:891.5, markup:33},
+    {brand:"Mitsubishi", group:"Floor Mounted", id:"MFZ-KJ12NA-U1", desc:"MFZ-KJ12NA-U1", cost:1044.5, markup:33},
+    {brand:"Mitsubishi", group:"Floor Mounted", id:"MFZ-KJ15NA-U1", desc:"MFZ-KJ15NA-U1", cost:1149.0, markup:33},
+    {brand:"Mitsubishi", group:"Floor Mounted", id:"MFZ-KJ18NA-U1", desc:"MFZ-KJ18NA-U1", cost:1281.5, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A18AA1", desc:"PAA-A18AA1", cost:692.0, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A18BA1", desc:"PAA-A18BA1", cost:708.0, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A24AA1", desc:"PAA-A24AA1", cost:713.5, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A24BA1", desc:"PAA-A24BA1", cost:731.0, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A30AA1", desc:"PAA-A30AA1", cost:713.5, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A30BA1", desc:"PAA-A30BA1", cost:731.0, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A36BA1", desc:"PAA-A36BA1", cost:809.0, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A36CA1", desc:"PAA-A36CA1", cost:828.5, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A42BA1", desc:"PAA-A42BA1", cost:817.5, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (Large)", id:"PAA-A42CA1", desc:"PAA-A42CA1", cost:838.0, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (S-Series)", id:"SVZ-KP12NA", desc:"SVZ-KP12NA", cost:1234.5, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (S-Series)", id:"SVZ-KP18NA", desc:"SVZ-KP18NA", cost:1325.5, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (S-Series)", id:"SVZ-KP24NA", desc:"SVZ-KP24NA", cost:1420.5, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (S-Series)", id:"SVZ-KP30NA", desc:"SVZ-KP30NA", cost:1590.5, markup:33},
+    {brand:"Mitsubishi", group:"Horizontal Ducted (S-Series)", id:"SVZ-KP36NA", desc:"SVZ-KP36NA", cost:1587.5, markup:33},
+    {brand:"Mitsubishi", group:"Ventilation (Lossnay ERV)", id:"LGH-F1200RVX2-E", desc:"LGH-F1200RVX2-E", cost:4392.68, markup:33},
+    {brand:"Mitsubishi", group:"Ventilation (Lossnay ERV)", id:"LGH-F300RVX2-E", desc:"LGH-F300RVX2-E", cost:1897.88, markup:33},
+    {brand:"Mitsubishi", group:"Ventilation (Lossnay ERV)", id:"LGH-F380RVX2-E", desc:"LGH-F380RVX2-E", cost:2188.2, markup:33},
+    {brand:"Mitsubishi", group:"Ventilation (Lossnay ERV)", id:"LGH-F470RVX2-E", desc:"LGH-F470RVX2-E", cost:2391.9, markup:33},
+    {brand:"Mitsubishi", group:"Ventilation (Lossnay ERV)", id:"LGH-F600RVX2-E", desc:"LGH-F600RVX2-E", cost:2660.18, markup:33},
+    {brand:"Mitsubishi", group:"Ventilation (Lossnay ERV)", id:"LGH-F940RVX2-E", desc:"LGH-F940RVX2-E", cost:3808.35, markup:33},
+    {brand:"Mitsubishi", group:"Vertical Air Handler", id:"PVA-A12AA7", desc:"PVA-A12AA7", cost:1574.0, markup:33},
+    {brand:"Mitsubishi", group:"Vertical Air Handler", id:"PVA-A18AA7", desc:"PVA-A18AA7", cost:1688.5, markup:33},
+    {brand:"Mitsubishi", group:"Vertical Air Handler", id:"PVA-A24AA7", desc:"PVA-A24AA7", cost:1807.5, markup:33},
+    {brand:"Mitsubishi", group:"Vertical Air Handler", id:"PVA-A30AA7", desc:"PVA-A30AA7", cost:1937.0, markup:33},
+    {brand:"Mitsubishi", group:"Vertical Air Handler", id:"PVA-A36AA7", desc:"PVA-A36AA7", cost:2068.5, markup:33},
+    {brand:"Mitsubishi", group:"Vertical Air Handler", id:"PVA-A42AA7", desc:"PVA-A42AA7", cost:2332.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard)", id:"MSY-GS09NA-U1", desc:"MSY-GS09NA-U1", cost:338.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard)", id:"MSY-GS12NA-U1", desc:"MSY-GS12NA-U1", cost:404.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard)", id:"MSY-GS15NA-U1", desc:"MSY-GS15NA-U1", cost:482.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard)", id:"MSY-GS18NA-U1", desc:"MSY-GS18NA-U1", cost:508.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard)", id:"MSY-GS24NA-U1", desc:"MSY-GS24NA-U1", cost:695.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard)", id:"MSY-GS30NA2-U1", desc:"MSY-GS30NA2-U1", cost:720.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard)", id:"MSY-GS36NA2-U1", desc:"MSY-GS36NA2-U1", cost:854.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF09NAB-U2", desc:"MSZ-EF09NAB-U2", cost:449.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF09NAS-U2", desc:"MSZ-EF09NAS-U2", cost:449.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF09NAW-U2", desc:"MSZ-EF09NAW-U2", cost:449.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF12NAB-U2", desc:"MSZ-EF12NAB-U2", cost:523.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF12NAS-U2", desc:"MSZ-EF12NAS-U2", cost:523.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF12NAW-U2", desc:"MSZ-EF12NAW-U2", cost:523.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF15NAB-U2", desc:"MSZ-EF15NAB-U2", cost:597.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF15NAS-U2", desc:"MSZ-EF15NAS-U2", cost:597.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF15NAW-U2", desc:"MSZ-EF15NAW-U2", cost:597.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF18NAB-U2", desc:"MSZ-EF18NAB-U2", cost:663.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF18NAS-U2", desc:"MSZ-EF18NAS-U2", cost:663.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-EF18NAW-U2", desc:"MSZ-EF18NAW-U2", cost:663.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-FS06NA-U1", desc:"MSZ-FS06NA-U1", cost:447.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-FS09NA-U1", desc:"MSZ-FS09NA-U1", cost:496.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-FS12NA-U1", desc:"MSZ-FS12NA-U1", cost:584.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-FS15NA-U1", desc:"MSZ-FS15NA-U1", cost:653.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-FS18NA-U1", desc:"MSZ-FS18NA-U1", cost:736.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-GS06NA-U1", desc:"MSZ-GS06NA-U1", cost:409.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-GS09NA-U1", desc:"MSZ-GS09NA-U1", cost:450.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-GS12NA-U1", desc:"MSZ-GS12NA-U1", cost:530.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-GS15NA-U1", desc:"MSZ-GS15NA-U1", cost:603.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-GS18NA-U1", desc:"MSZ-GS18NA-U1", cost:672.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-GS24NA-U1", desc:"MSZ-GS24NA-U1", cost:750.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-GS30NA2-U1", desc:"MSZ-GS30NA2-U1", cost:798.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-GS36NA2-U1", desc:"MSZ-GS36NA2-U1", cost:1075.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-HM09NA-U2", desc:"MSZ-HM09NA-U2", cost:338.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-HM12NA-U2", desc:"MSZ-HM12NA-U2", cost:404.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-HM15NA-U2", desc:"MSZ-HM15NA-U2", cost:482.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-HM18NA-U1", desc:"MSZ-HM18NA-U1", cost:508.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-HM24NA-U1", desc:"MSZ-HM24NA-U1", cost:542.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-JP09WA-U2", desc:"MSZ-JP09WA-U2", cost:328.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-JP12WA-U2", desc:"MSZ-JP12WA-U2", cost:381.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-WR09NA-U2", desc:"MSZ-WR09NA-U2", cost:280.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-WR12NA-U2", desc:"MSZ-WR12NA-U2", cost:337.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-WR18NA-U2", desc:"MSZ-WR18NA-U2", cost:459.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mount (Standard/Hyper-Heat)", id:"MSZ-WR24NA-U1", desc:"MSZ-WR24NA-U1", cost:476.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mounted (Ducted-Capable)", id:"PKA-A12LA1", desc:"PKA-A12LA1", cost:667.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mounted (Ducted-Capable)", id:"PKA-A18LA1", desc:"PKA-A18LA1", cost:787.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mounted (Ducted-Capable)", id:"PKA-A24KA8", desc:"PKA-A24KA8", cost:985.5, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mounted (Ducted-Capable)", id:"PKA-A30KA8", desc:"PKA-A30KA8", cost:1204.0, markup:33},
+    {brand:"Mitsubishi", group:"Wall Mounted (Ducted-Capable)", id:"PKA-A36KA8", desc:"PKA-A36KA8", cost:1434.5, markup:33},
+  ],
+  supplies: [
+    {group:"Electric", id:"LINEV", desc:"Line Voltage / Electric", cost:650, markup:33},
+    {group:"Copper", id:"CU-6-12", desc:"Copper Piping — small (6/9/12)", cost:350, markup:33},
+    {group:"Copper", id:"CU-18-24", desc:"Copper Piping — medium (18/24)", cost:450, markup:33},
+    {group:"Copper", id:"CU-30-60", desc:"Copper Piping — large (30–60)", cost:550, markup:33},
+    {group:"Mounting", id:"BRKT", desc:"Wall Bracket", cost:75, markup:33},
+    {group:"Mounting", id:"LEGS", desc:"5\" Aluminum Legs", cost:100, markup:33},
+  ],
+  labor: [
+    {group:"Crew", id:"CREW2", desc:"Labor — 2 Man Crew (per hour)", cost:115, markup:100},
+    {group:"Crew", id:"CREW3", desc:"Labor — 3 Man Crew (per hour)", cost:172.50, markup:100},
+    {group:"Crew", id:"CREW4", desc:"Labor — 4 Man Crew (per hour)", cost:230, markup:100},
+    {group:"Crew", id:"CREW5", desc:"Labor — 5 Man Crew (per hour)", cost:287.50, markup:100},
+    {group:"Crew", id:"CREW6", desc:"Labor — 6 Man Crew (per hour)", cost:345, markup:100},
+  ],
+};
+
+const SECTION_LABELS = {condenser:"Condenser", indoor:"Blowers / Air Handlers", supplies:"Additional Supplies", labor:"Labor"};
+function makeEmptyOption(){
+  return { brand:"", taxRate:0, rebate:0, condenser:[], indoor:[], supplies:[], labor:[] };
+}
+let quoteOptions = [ makeEmptyOption() ];
+let activeOptionIdx = 0;
+function curOption(){ return quoteOptions[activeOptionIdx]; }
+let quoteId = "";
+const STORAGE_KEY = 'yp_parts_db_v1';
+
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){ /* storage unavailable in this preview — fall back to defaults */ }
+  return JSON.parse(JSON.stringify(DEFAULT_DB));
+}
+function saveDB(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }
+  catch(e){ /* preview environment — edits won't persist until hosted live */ }
+}
+let DB = loadDB();
+
+function resetPartsDB(){
+  if(!confirm("Reset the parts database to the original list? This clears any edits.")) return;
+  DB = JSON.parse(JSON.stringify(DEFAULT_DB));
+  saveDB();
+  renderPartsDB();
+  renderBrandSelector();
+  ['condenser','indoor','supplies','labor'].forEach(s => render(s));
+}
+
+function showView(view){
+  document.getElementById('view-quote').style.display = view === 'quote' ? '' : 'none';
+  document.getElementById('view-partsdb').style.display = view === 'partsdb' ? '' : 'none';
+  document.getElementById('tab-quote').classList.toggle('active', view === 'quote');
+  document.getElementById('tab-partsdb').classList.toggle('active', view === 'partsdb');
+  if(view === 'partsdb') renderPartsDB();
+}
+
+function pdbUpdate(section, idx, field, val){
+  const item = DB[section][idx];
+  if(field === 'id') item.id = val;
+  if(field === 'desc') item.desc = val;
+  if(field === 'group') item.group = val;
+  if(field === 'brand') item.brand = val;
+  if(field === 'cost') item.cost = parseFloat(val) || 0;
+  if(field === 'markup') item.markup = parseFloat(val) || 0;
+  saveDB();
+  renderPartsDB();
+  renderBrandSelector();
+  ['condenser','indoor','supplies','labor'].forEach(s => render(s));
+}
+
+function pdbDelete(section, idx){
+  if(!confirm("Remove this item from the parts database?")) return;
+  DB[section].splice(idx,1);
+  saveDB();
+  renderPartsDB();
+  render(section);
+}
+
+function pdbAdd(section){
+  const brandEl = document.getElementById('pdb-new-brand-'+section);
+  const groupEl = document.getElementById('pdb-new-group-'+section);
+  const idEl = document.getElementById('pdb-new-id-'+section);
+  const descEl = document.getElementById('pdb-new-desc-'+section);
+  const costEl = document.getElementById('pdb-new-cost-'+section);
+  const markupEl = document.getElementById('pdb-new-markup-'+section);
+  if(!idEl.value.trim() || !descEl.value.trim()){
+    alert("Item ID and description are both required.");
+    return;
+  }
+  const newItem = {
+    group: groupEl.value.trim() || "Other",
+    id: idEl.value.trim(),
+    desc: descEl.value.trim(),
+    cost: parseFloat(costEl.value) || 0,
+    markup: parseFloat(markupEl.value) || 33
+  };
+  if(brandEl) newItem.brand = brandEl.value.trim() || "ACiQ";
+  DB[section].push(newItem);
+  saveDB();
+  renderPartsDB();
+  renderBrandSelector();
+  render(section);
+}
+
+function renderPartsDB(){
+  const container = document.getElementById('partsdb-sections');
+  let html = "";
+  ['condenser','indoor','supplies','labor'].forEach(section => {
+    const hasBrand = (section === 'condenser' || section === 'indoor');
+    html += `<div class="card"><div class="card-head"><div class="eyebrow">${SECTION_LABELS[section]}</div><h2>${SECTION_LABELS[section]} items</h2></div><div class="card-body">`;
+    let lastGroup = null;
+    DB[section].forEach((item, idx) => {
+      const groupKey = hasBrand ? `${item.brand || ''} — ${item.group}` : item.group;
+      if(groupKey !== lastGroup){
+        html += `<div class="pdb-group-label">${hasBrand ? `<span style="color:var(--navy);">${item.brand || 'No brand'}</span> · ${item.group}` : item.group}</div>`;
+        lastGroup = groupKey;
+      }
+      const price = sellPrice(item.cost, item.markup);
+      html += `<div class="pdb-row">
+        <input type="text" value="${item.desc}" onchange="pdbUpdate('${section}',${idx},'desc',this.value)">
+        <input type="number" value="${item.cost}" step="0.01" onchange="pdbUpdate('${section}',${idx},'cost',this.value)" title="Cost">
+        <input type="number" value="${item.markup}" step="1" onchange="pdbUpdate('${section}',${idx},'markup',this.value)" title="Markup %">
+        <button class="pdb-del" onclick="pdbDelete('${section}',${idx})" title="Remove">✕</button>
+      </div>
+      <div class="pdb-row" style="border-bottom:none;padding-top:0;margin-top:-6px;">
+        <input type="text" value="${item.id}" onchange="pdbUpdate('${section}',${idx},'id',this.value)" title="Item ID" style="font-size:11.5px;color:var(--muted);">
+        ${hasBrand ? `<input type="text" value="${item.brand||''}" onchange="pdbUpdate('${section}',${idx},'brand',this.value)" title="Brand" style="font-size:11.5px;color:var(--muted);">` : '<span></span>'}
+        <span class="pdb-price">${money(price)}</span><span></span>
+      </div>`;
+    });
+    html += `<div class="pdb-addrow">
+      ${hasBrand ? `<input type="text" id="pdb-new-brand-${section}" placeholder="Brand (e.g. ACiQ)">` : ''}
+      <input type="text" id="pdb-new-group-${section}" placeholder="Category (e.g. Wall Mount)">
+      <input type="text" id="pdb-new-desc-${section}" placeholder="Description">
+      <input type="text" id="pdb-new-id-${section}" placeholder="Item ID">
+      <input type="number" id="pdb-new-cost-${section}" placeholder="Cost $">
+      <button class="pdb-add" onclick="pdbAdd('${section}')">+ Add</button>
+    </div>
+    <div class="pdb-addrow" style="margin-top:-4px;">
+      <span></span><span></span><span></span>
+      <input type="number" id="pdb-new-markup-${section}" placeholder="Markup %" value="33">
+      <span></span>
+    </div>`;
+    html += `</div></div>`;
+  });
+  container.innerHTML = html;
+}
+
+function money(n){ return "$" + (Math.round((n+Number.EPSILON)*100)/100).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+
+function sellPrice(cost, markup){ return Math.round(cost * (1 + markup/100) * 100) / 100; }
+
+function getBrandOptions(){
+  const brands = new Set();
+  DB.condenser.concat(DB.indoor).forEach(i => { if(i.brand) brands.add(i.brand); });
+  return Array.from(brands).sort();
+}
+
+function renderBrandSelector(){
+  const sel = document.getElementById('brandSelect');
+  const brands = getBrandOptions();
+  const current = curOption().brand;
+  sel.innerHTML = '<option value="">All brands</option>' + brands.map(b => `<option value="${b}">${b}</option>`).join('');
+  if(brands.includes(current)) sel.value = current;
+  else curOption().brand = "";
+}
+
+function setBrand(val){
+  curOption().brand = val;
+  ['condenser','indoor'].forEach(section => {
+    curOption()[section].forEach(line => {
+      if(line.itemIdx !== "" && !line.custom){
+        const item = DB[section][line.itemIdx];
+        if(item && val && item.brand !== val) line.itemIdx = "";
+      }
+    });
+    render(section);
+  });
+}
+
+function buildOptions(section){
+  let opts = '<option value="">Select item…</option>';
+  let lastGroup = null;
+  const brandFilter = curOption().brand;
+  const filterBrand = (section === 'condenser' || section === 'indoor') && brandFilter;
+  DB[section].forEach((item, idx) => {
+    if(filterBrand && item.brand && item.brand !== brandFilter) return;
+    if(item.group !== lastGroup){
+      if(lastGroup !== null) opts += '</optgroup>';
+      opts += `<optgroup label="${item.group}">`;
+      lastGroup = item.group;
+    }
+    const label = item.id === item.desc ? item.id : `${item.id} — ${item.desc}`;
+    opts += `<option value="${idx}">${label}</option>`;
+  });
+  opts += '</optgroup>';
+  return opts;
+}
+
+function addLine(section, presetIdx){
+  curOption()[section].push({
+    itemIdx: presetIdx !== undefined ? presetIdx : "",
+    qty: 1,
+    custom: false,
+    customDesc: "", customCost: 0, customMarkup: 33
+  });
+  render(section);
+}
+
+function removeLine(section, i){
+  curOption()[section].splice(i,1);
+  render(section);
+}
+
+function toggleCustom(section, i){
+  curOption()[section][i].custom = !curOption()[section][i].custom;
+  render(section);
+}
+
+function updateLine(section, i, field, val){
+  const line = curOption()[section][i];
+  if(field === 'itemIdx') line.itemIdx = val;
+  if(field === 'qty') line.qty = parseFloat(val) || 0;
+  if(field === 'customDesc') line.customDesc = val;
+  if(field === 'customCost') line.customCost = parseFloat(val) || 0;
+  if(field === 'customMarkup') line.customMarkup = parseFloat(val) || 0;
+  render(section);
+}
+
+function lineTotal(section, line){
+  if(line.custom){
+    return sellPrice(line.customCost, line.customMarkup) * line.qty;
+  }
+  if(line.itemIdx === "") return 0;
+  const item = DB[section][line.itemIdx];
+  return sellPrice(item.cost, item.markup) * line.qty;
+}
+
+function render(section){
+  const container = document.getElementById('section-' + section);
+  const lines = curOption()[section];
+  let html = "";
+
+  if(lines.length === 0){
+    html += `<div class="section-empty">No items added yet.</div>`;
+  }
+
+  lines.forEach((line, i) => {
+    const total = lineTotal(section, line);
+    html += `<div class="lineitem">`;
+
+    if(!line.custom){
+      html += `<div class="row">
+        <select onchange="updateLine('${section}',${i},'itemIdx',this.value)">${buildOptions(section)}</select>
+      </div>`;
+      // reselect current value
+    } else {
+      html += `<div class="custom-fields open">
+        <input type="text" placeholder="Description" value="${line.customDesc}" onchange="updateLine('${section}',${i},'customDesc',this.value)">
+        <input type="number" placeholder="Cost $" value="${line.customCost||''}" onchange="updateLine('${section}',${i},'customCost',this.value)">
+        <input type="number" placeholder="Markup %" value="${line.customMarkup||''}" onchange="updateLine('${section}',${i},'customMarkup',this.value)">
+      </div>`;
+    }
+
+    html += `<div class="row">
+        <div class="qtybox">
+          <input type="number" min="0" step="${section==='labor' ? '0.5':'1'}" value="${line.qty}" onchange="updateLine('${section}',${i},'qty',this.value)" placeholder="${section==='labor'?'hrs':'qty'}">
+        </div>
+        <button class="custom-toggle" style="flex:1;text-align:right;" onclick="toggleCustom('${section}',${i})">${line.custom ? '↩ use item list' : '+ custom item'}</button>
+      </div>`;
+
+    html += `<div class="li-meta">
+        <span>${section==='labor' ? line.qty+' hrs' : 'qty '+line.qty}</span>
+        <span class="li-total">${money(total)}</span>
+      </div>`;
+    html += `<button class="li-remove" onclick="removeLine('${section}',${i})">Remove</button>`;
+    html += `</div>`;
+  });
+
+  html += `<button class="add-btn" onclick="addLine('${section}')">+ Add ${SECTION_LABELS[section]} item</button>`;
+  container.innerHTML = html;
+
+  // restore select values after innerHTML rebuild
+  const selects = container.querySelectorAll('select');
+  selects.forEach((sel, i) => {
+    if(lines[i] && !lines[i].custom) sel.value = lines[i].itemIdx;
+  });
+
+  updateTotals();
+}
+
+function optionSubtotal(opt){
+  let subtotal = 0;
+  ['condenser','indoor','supplies','labor'].forEach(section => {
+    opt[section].forEach(line => { subtotal += lineTotal(section, line); });
+  });
+  return subtotal;
+}
+
+function optionTotals(opt){
+  const subtotal = optionSubtotal(opt);
+  const tax = subtotal * ((opt.taxRate||0)/100);
+  const grand = subtotal + tax - (opt.rebate||0);
+  return { subtotal, tax, grand };
+}
+
+function updateTotals(){
+  curOption().taxRate = parseFloat(document.getElementById('taxRate').value) || 0;
+  curOption().rebate = parseFloat(document.getElementById('rebateAmt').value) || 0;
+
+  const t = optionTotals(curOption());
+  document.getElementById('sumSubtotal').textContent = money(t.subtotal);
+  document.getElementById('sumTax').textContent = money(t.tax);
+  document.getElementById('sumGrand').textContent = money(t.grand);
+  document.getElementById('footerGrand').textContent = money(t.grand) + (quoteOptions.length > 1 ? ` · Opt ${activeOptionIdx+1}` : '');
+
+  renderCompareOptions();
+}
+
+function renderCompareOptions(){
+  const card = document.getElementById('compareCard');
+  if(!card) return;
+  if(quoteOptions.length <= 1){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  const rows = document.getElementById('compareRows');
+  rows.innerHTML = quoteOptions.map((opt, idx) => {
+    const t = optionTotals(opt);
+    const isActive = idx === activeOptionIdx;
+    return `<div class="totals-row" style="${isActive ? 'font-weight:700;color:var(--navy);' : ''}">
+      <span class="lbl">Option ${idx+1}${opt.brand ? ' — ' + opt.brand : ''}</span>
+      <span>${money(t.grand)}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderOptionTabs(){
+  const nav = document.getElementById('optionTabs');
+  if(!nav) return;
+  if(quoteOptions.length <= 1){ nav.style.display = 'none'; return; }
+  nav.style.display = 'flex';
+  nav.innerHTML = quoteOptions.map((opt, idx) =>
+    `<button class="tabbtn ${idx===activeOptionIdx ? 'active-light' : ''}" onclick="switchOption(${idx})" type="button">Option ${idx+1}</button>`
+  ).join('');
+}
+
+function switchOption(idx){
+  activeOptionIdx = idx;
+  document.getElementById('taxRate').value = curOption().taxRate || 0;
+  document.getElementById('rebateAmt').value = curOption().rebate || 0;
+  renderOptionTabs();
+  renderBrandSelector();
+  ['condenser','indoor','supplies','labor'].forEach(s => render(s));
+  updateTotals();
+}
+
+function setNumOptions(n){
+  n = parseInt(n);
+  while(quoteOptions.length < n) quoteOptions.push(makeEmptyOption());
+  while(quoteOptions.length > n) quoteOptions.pop();
+  if(activeOptionIdx >= quoteOptions.length) activeOptionIdx = quoteOptions.length - 1;
+  renderOptionTabs();
+  switchOption(activeOptionIdx);
+}
+
+document.getElementById('taxRate').addEventListener('input', updateTotals);
+document.getElementById('rebateAmt').addEventListener('input', updateTotals);
+
+function genQuoteId(){
+  const d = new Date();
+  const ymd = d.getFullYear().toString() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+  const rand = Math.floor(1000 + Math.random()*9000);
+  quoteId = `Q-${ymd}-${rand}`;
+  document.getElementById('quoteIdDisplay').textContent = `Quote ${quoteId}`;
+}
+
+function resetQuote(){
+  if(!confirm("Start a new quote? This clears everything on screen.")) return;
+  quoteOptions = [ makeEmptyOption() ];
+  activeOptionIdx = 0;
+  document.getElementById('numOptionsSelect').value = "1";
+  renderOptionTabs();
+  renderBrandSelector();
+  ['condenser','indoor','supplies','labor'].forEach(s => render(s));
+  document.getElementById('custName').value = "";
+  document.getElementById('custAddress').value = "";
+  document.getElementById('custPhone').value = "";
+  document.getElementById('custEmail').value = "";
+  document.getElementById('mondayLink').value = "";
+  document.getElementById('mondayToken').value = "";
+  document.getElementById('mondayStatus').textContent = "";
+  document.getElementById('taxRate').value = 0;
+  document.getElementById('rebateAmt').value = 0;
+  setToday();
+  genQuoteId();
+  updateTotals();
+}
+
+function setToday(){
+  const d = new Date();
+  document.getElementById('custDate').value = d.toISOString().split('T')[0];
+}
+
+async function fetchFromMonday(){
+  const statusEl = document.getElementById('mondayStatus');
+  const link = document.getElementById('mondayLink').value.trim();
+  const token = document.getElementById('mondayToken').value.trim();
+
+  if(!link){ statusEl.textContent = "Paste the Monday item link first."; statusEl.style.color = '#c25a1f'; return; }
+  if(!token){ statusEl.textContent = "Paste your Monday API token first."; statusEl.style.color = '#c25a1f'; return; }
+
+  const match = link.match(/pulses\/(\d+)/) || link.match(/\/(\d{8,})/);
+  if(!match){ statusEl.textContent = "Couldn't find an item ID in that link — copy it straight from the card's URL bar."; statusEl.style.color = '#c25a1f'; return; }
+  const itemId = match[1];
+
+  statusEl.textContent = "Fetching…"; statusEl.style.color = 'var(--muted)';
+
+  const query = `query { items (ids: [${itemId}]) { name column_values { title text } } }`;
+
+  try{
+    const res = await fetch('https://api.monday.com/v2', {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'Authorization': token },
+      body: JSON.stringify({ query })
+    });
+    const data = await res.json();
+
+    if(data.errors){
+      statusEl.textContent = "Monday rejected the request — check the token has read access to this board.";
+      statusEl.style.color = '#c25a1f';
+      console.error(data.errors);
+      return;
+    }
+    const item = data.data && data.data.items && data.data.items[0];
+    if(!item){
+      statusEl.textContent = "No item found for that link.";
+      statusEl.style.color = '#c25a1f';
+      return;
+    }
+
+    document.getElementById('custName').value = item.name || "";
+
+    const findCol = (keyword) => {
+      const col = item.column_values.find(c => c.title.toLowerCase().includes(keyword));
+      return col ? col.text : "";
+    };
+    const addr = findCol('address');
+    const phone = findCol('phone');
+    const email = findCol('email');
+    if(addr) document.getElementById('custAddress').value = addr;
+    if(phone) document.getElementById('custPhone').value = phone;
+    if(email) document.getElementById('custEmail').value = email;
+
+    statusEl.textContent = "Pulled from Monday ✓";
+    statusEl.style.color = '#1f8a52';
+
+  } catch(err){
+    statusEl.textContent = "Couldn't reach Monday from this page — likely blocked in-browser. Paste the details manually for now.";
+    statusEl.style.color = '#c25a1f';
+    console.error(err);
+  }
+}
+
+/* ---------------------------------------------------------
+   MONDAY WRITE-BACK CONFIG
+   Fill these in once connected — each is a Column ID from
+   the board (⋮ on the column header → "Column settings" →
+   ID is shown at the bottom), not the column's display name.
+   Leave a value blank ("") to skip writing that field.
+--------------------------------------------------------- */
+const MONDAY_CONFIG = {
+  statusColumnId: "",          // status-type column, e.g. "status"
+  statusLabelOnSend: "Quote Sent",   // must match an existing label on that column exactly
+  quoteTotalColumnId: "",      // numbers-type column
+  quoteIdColumnId: "",         // text-type column
+  subitemBoardColumns: {
+    qtyColumnId: "",           // numbers-type column on the SUBITEM board
+    priceColumnId: "",         // numbers-type column on the SUBITEM board
+    totalColumnId: ""          // numbers-type column on the SUBITEM board
+  }
+};
+
+async function pushToMonday(){
+  const statusEl = document.getElementById('mondayStatus');
+  const link = document.getElementById('mondayLink').value.trim();
+  const token = document.getElementById('mondayToken').value.trim();
+
+  if(!link || !token){
+    statusEl.textContent = "Need both the Monday link and API token to push.";
+    statusEl.style.color = '#c25a1f';
+    return;
+  }
+  const match = link.match(/pulses\/(\d+)/) || link.match(/\/(\d{8,})/);
+  if(!match){ statusEl.textContent = "Couldn't find an item ID in that link."; statusEl.style.color = '#c25a1f'; return; }
+  const itemId = match[1];
+
+  const hasAnyColumnConfigured = MONDAY_CONFIG.statusColumnId || MONDAY_CONFIG.quoteTotalColumnId || MONDAY_CONFIG.quoteIdColumnId;
+  if(!hasAnyColumnConfigured){
+    statusEl.textContent = "Column IDs aren't set up yet — this button is wired but needs your board's real column IDs first (see MONDAY_CONFIG in the code).";
+    statusEl.style.color = '#c25a1f';
+    return;
+  }
+
+  statusEl.textContent = "Pushing to Monday…"; statusEl.style.color = 'var(--muted)';
+
+  // Collect line items from the currently active option
+  // (multi-option quotes: push whichever option is selected/active — pushing all options
+  // as separate item groups isn't wired yet, since it depends on how you want them to show up on the board)
+  let lineItems = [];
+  ['condenser','indoor','supplies','labor'].forEach(section => {
+    curOption()[section].forEach(line => {
+      let desc, qty, unitPrice;
+      if(line.custom){
+        if(!line.customDesc) return;
+        desc = line.customDesc; qty = line.qty; unitPrice = sellPrice(line.customCost, line.customMarkup);
+      } else if(line.itemIdx !== ""){
+        const item = DB[section][line.itemIdx];
+        desc = item.desc; qty = line.qty; unitPrice = sellPrice(item.cost, item.markup);
+      } else { return; }
+      lineItems.push({ desc, qty, unitPrice, total: qty * unitPrice });
+    });
+  });
+
+  const grandTotalText = document.getElementById('sumGrand').textContent.replace(/[^0-9.]/g,'');
+
+  try{
+    // 1. Update the parent item's status / total / quote ID columns
+    const colVals = {};
+    if(MONDAY_CONFIG.statusColumnId) colVals[MONDAY_CONFIG.statusColumnId] = { label: MONDAY_CONFIG.statusLabelOnSend };
+    if(MONDAY_CONFIG.quoteTotalColumnId) colVals[MONDAY_CONFIG.quoteTotalColumnId] = grandTotalText;
+    if(MONDAY_CONFIG.quoteIdColumnId) colVals[MONDAY_CONFIG.quoteIdColumnId] = quoteId;
+
+    if(Object.keys(colVals).length){
+      const updateMutation = `mutation {
+        change_multiple_column_values(item_id: ${itemId}, board_id: ${await getBoardId(itemId, token)}, column_values: ${JSON.stringify(JSON.stringify(colVals))}) { id }
+      }`;
+      const res1 = await fetch('https://api.monday.com/v2', {
+        method:'POST', headers:{'Content-Type':'application/json','Authorization':token}, body: JSON.stringify({query: updateMutation})
+      });
+      const d1 = await res1.json();
+      if(d1.errors){ console.error(d1.errors); }
+    }
+
+    // 2. Create one subitem per line item
+    for(const li of lineItems){
+      const subColVals = {};
+      if(MONDAY_CONFIG.subitemBoardColumns.qtyColumnId) subColVals[MONDAY_CONFIG.subitemBoardColumns.qtyColumnId] = li.qty;
+      if(MONDAY_CONFIG.subitemBoardColumns.priceColumnId) subColVals[MONDAY_CONFIG.subitemBoardColumns.priceColumnId] = li.unitPrice;
+      if(MONDAY_CONFIG.subitemBoardColumns.totalColumnId) subColVals[MONDAY_CONFIG.subitemBoardColumns.totalColumnId] = li.total;
+
+      const subMutation = `mutation {
+        create_subitem(parent_item_id: ${itemId}, item_name: ${JSON.stringify(li.desc)}, column_values: ${JSON.stringify(JSON.stringify(subColVals))}) { id }
+      }`;
+      const res2 = await fetch('https://api.monday.com/v2', {
+        method:'POST', headers:{'Content-Type':'application/json','Authorization':token}, body: JSON.stringify({query: subMutation})
+      });
+      const d2 = await res2.json();
+      if(d2.errors){ console.error(d2.errors); }
+    }
+
+    statusEl.textContent = `Pushed ${lineItems.length} line item(s) to Monday ✓` + (quoteOptions.length > 1 ? ` (Option ${activeOptionIdx+1})` : '');
+    statusEl.style.color = '#1f8a52';
+
+  } catch(err){
+    statusEl.textContent = "Couldn't reach Monday to push — check the token and try again.";
+    statusEl.style.color = '#c25a1f';
+    console.error(err);
+  }
+}
+
+async function getBoardId(itemId, token){
+  const q = `query { items(ids:[${itemId}]) { board { id } } }`;
+  const res = await fetch('https://api.monday.com/v2', {
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':token}, body: JSON.stringify({query:q})
+  });
+  const d = await res.json();
+  return d.data && d.data.items[0] && d.data.items[0].board.id;
+}
+
+/* ---------------------------------------------------------
+   MONDAY PARTS BOARD CONFIG
+   Board should have 4 groups named exactly as below, and
+   two columns per item: Category (text) and Markup % (number).
+   Cost can either be its own number column, or you can skip
+   it and price items by Sell Price directly — set costColumnId
+   blank and priceIsSellPrice = true if so.
+   Fill in the group IDs and column IDs once connected —
+   group ⋮ menu doesn't show an ID, but the tool below will
+   print each group's real ID/name to the status line on
+   first sync so you can match them up.
+--------------------------------------------------------- */
+const MONDAY_PARTS_CONFIG = {
+  groupIdToSection: {
+    // "group_id_here": "condenser",
+    // "group_id_here": "indoor",
+    // "group_id_here": "supplies",
+    // "group_id_here": "labor",
+  },
+  categoryColumnId: "",   // text column holding the sub-group label (e.g. "Extreme Series Heat Pumps")
+  brandColumnId: "",      // text/dropdown column holding the manufacturer brand (e.g. "ACiQ", "Mitsubishi") — Condenser/Indoor groups only
+  costColumnId: "",       // number column
+  markupColumnId: "",     // number column
+  priceIsSellPrice: false // set true if costColumnId is actually already a sell price with markup baked in
+};
+
+async function syncPartsFromMonday(){
+  const statusEl = document.getElementById('mondaySyncStatus');
+  const boardId = document.getElementById('mondayBoardId').value.trim();
+  const token = document.getElementById('mondayTokenPdb').value.trim();
+
+  if(!boardId || !token){
+    statusEl.textContent = "Need both the board ID and API token.";
+    statusEl.style.color = '#c25a1f';
+    return;
+  }
+
+  statusEl.textContent = "Reading board…"; statusEl.style.color = 'var(--muted)';
+
+  const query = `query {
+    boards(ids: [${boardId}]) {
+      groups { id title }
+      items_page(limit: 200) {
+        items {
+          name
+          group { id title }
+          column_values { id text }
+        }
+      }
+    }
+  }`;
+
+  try{
+    const res = await fetch('https://api.monday.com/v2', {
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':token}, body: JSON.stringify({query})
+    });
+    const data = await res.json();
+    if(data.errors){
+      statusEl.textContent = "Monday rejected the request — check the token and board ID.";
+      statusEl.style.color = '#c25a1f';
+      console.error(data.errors);
+      return;
+    }
+    const board = data.data && data.data.boards && data.data.boards[0];
+    if(!board){ statusEl.textContent = "Board not found."; statusEl.style.color = '#c25a1f'; return; }
+
+    const hasMapping = Object.keys(MONDAY_PARTS_CONFIG.groupIdToSection).length > 0;
+    if(!hasMapping){
+      const groupList = board.groups.map(g => `${g.title} → ${g.id}`).join('  |  ');
+      statusEl.innerHTML = `Groups aren't mapped yet. Found on this board: <b>${groupList}</b>. Add these IDs to MONDAY_PARTS_CONFIG.groupIdToSection in the code, then sync again.`;
+      statusEl.style.color = '#c25a1f';
+      return;
+    }
+
+    const newDB = { condenser:[], indoor:[], supplies:[], labor:[] };
+    let count = 0;
+    board.items_page.items.forEach(item => {
+      const section = MONDAY_PARTS_CONFIG.groupIdToSection[item.group.id];
+      if(!section) return;
+      const getCol = (colId) => {
+        const c = item.column_values.find(cv => cv.id === colId);
+        return c ? c.text : "";
+      };
+      const category = MONDAY_PARTS_CONFIG.categoryColumnId ? getCol(MONDAY_PARTS_CONFIG.categoryColumnId) : item.group.title;
+      const brand = MONDAY_PARTS_CONFIG.brandColumnId ? getCol(MONDAY_PARTS_CONFIG.brandColumnId) : "";
+      const cost = parseFloat(getCol(MONDAY_PARTS_CONFIG.costColumnId)) || 0;
+      const markup = MONDAY_PARTS_CONFIG.priceIsSellPrice ? 0 : (parseFloat(getCol(MONDAY_PARTS_CONFIG.markupColumnId)) || 33);
+      const newItem = {
+        group: category || SECTION_LABELS[section],
+        id: item.name.replace(/\s+/g,'-').toUpperCase().slice(0,20),
+        desc: item.name,
+        cost: cost,
+        markup: markup
+      };
+      if(section === 'condenser' || section === 'indoor') newItem.brand = brand || "Unbranded";
+      newDB[section].push(newItem);
+      count++;
+    });
+
+    DB = newDB;
+    saveDB();
+    renderPartsDB();
+    renderBrandSelector();
+    ['condenser','indoor','supplies','labor'].forEach(s => render(s));
+
+    statusEl.textContent = `Synced ${count} item(s) from Monday ✓`;
+    statusEl.style.color = '#1f8a52';
+
+  } catch(err){
+    statusEl.textContent = "Couldn't reach Monday — check your connection and try again.";
+    statusEl.style.color = '#c25a1f';
+    console.error(err);
+  }
+}
+
+function exportPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const name = document.getElementById('custName').value || "Customer";
+  const addr = document.getElementById('custAddress').value || "";
+  const phone = document.getElementById('custPhone').value || "";
+  const email = document.getElementById('custEmail').value || "";
+  const date = document.getElementById('custDate').value || "";
+  const mondayLink = document.getElementById('mondayLink').value;
+  const multi = quoteOptions.length > 1;
+
+  function drawHeader(optIdx){
+    doc.setFontSize(16);
+    doc.setTextColor(15,36,56);
+    doc.text("YP Mechanical", 14, 18);
+    doc.setFontSize(11);
+    doc.setTextColor(90,90,90);
+    doc.text(multi ? `HVAC Quote — Option ${optIdx+1}` : "HVAC Quote", 14, 25);
+
+    doc.setFontSize(10);
+    doc.setTextColor(20,32,43);
+    doc.text(`Quote ID: ${quoteId}`, 150, 18);
+    doc.text(`Date: ${date}`, 150, 24);
+
+    doc.setFontSize(11);
+    doc.text(`Customer: ${name}`, 14, 36);
+    doc.text(`Address: ${addr}`, 14, 42);
+    doc.text(`Phone: ${phone}    Email: ${email}`, 14, 48);
+    const opt = quoteOptions[optIdx];
+    let bottom = 48;
+    if(opt.brand){
+      bottom = 54;
+      doc.text(`Equipment Brand: ${opt.brand}`, 14, 54);
+    }
+    if(mondayLink){
+      bottom += 6;
+      doc.setFontSize(8);
+      doc.setTextColor(120,120,120);
+      doc.textWithLink('Monday job card ↗', 14, bottom, {url: mondayLink});
+      doc.setTextColor(20,32,43);
+    }
+    return bottom;
+  }
+
+  function drawOption(optIdx, startY){
+    const opt = quoteOptions[optIdx];
+    let rows = [];
+    ['condenser','indoor','supplies','labor'].forEach(section => {
+      if(opt[section].length === 0) return;
+      rows.push([{content: SECTION_LABELS[section], colSpan:5, styles:{fillColor:[15,36,56], textColor:255, fontStyle:'bold'}}]);
+      opt[section].forEach(line => {
+        let desc, qty, unitPrice, total;
+        if(line.custom){
+          desc = line.customDesc || "Custom item";
+          qty = line.qty;
+          unitPrice = sellPrice(line.customCost, line.customMarkup);
+        } else if(line.itemIdx !== ""){
+          const item = DB[section][line.itemIdx];
+          desc = item.desc;
+          qty = line.qty;
+          unitPrice = sellPrice(item.cost, item.markup);
+        } else { return; }
+        total = unitPrice * qty;
+        rows.push([desc, section==='labor' ? qty+' hrs' : qty, money(unitPrice), '', money(total)]);
+      });
+    });
+
+    doc.autoTable({
+      startY: startY + 5,
+      head: [['Description','Qty','Unit Price','','Line Total']],
+      body: rows,
+      theme: 'striped',
+      headStyles: {fillColor:[47,127,214]},
+      columnStyles: {3:{cellWidth:0}},
+      styles: {fontSize:9}
+    });
+
+    let y = doc.lastAutoTable.finalY + 8;
+    const t = optionTotals(opt);
+    doc.setFontSize(10);
+    doc.text(`Subtotal: ${money(t.subtotal)}`, 150, y); y+=6;
+    doc.text(`Tax: ${money(t.tax)}`, 150, y); y+=6;
+    doc.text(`Rebate: -$${(opt.rebate||0).toFixed(2)}`, 150, y); y+=6;
+    doc.setFontSize(12);
+    doc.setFont(undefined,'bold');
+    doc.text(`Grand Total: ${money(t.grand)}`, 150, y);
+    doc.setFont(undefined,'normal');
+  }
+
+  quoteOptions.forEach((opt, idx) => {
+    if(idx > 0) doc.addPage();
+    const headerBottom = drawHeader(idx);
+    drawOption(idx, headerBottom);
+  });
+
+  if(multi){
+    doc.addPage();
+    doc.setFontSize(14);
+    doc.setTextColor(15,36,56);
+    doc.text("Option Comparison", 14, 18);
+    const compareRows = quoteOptions.map((opt, idx) => {
+      const t = optionTotals(opt);
+      return [`Option ${idx+1}${opt.brand ? ' — ' + opt.brand : ''}`, money(t.subtotal), money(t.tax), `-$${(opt.rebate||0).toFixed(2)}`, money(t.grand)];
+    });
+    doc.autoTable({
+      startY: 26,
+      head: [['Option','Subtotal','Tax','Rebate','Grand Total']],
+      body: compareRows,
+      theme: 'striped',
+      headStyles: {fillColor:[15,36,56]},
+      styles: {fontSize:10}
+    });
+  }
+
+  const filename = (name.trim() ? name.trim().replace(/[^a-z0-9]+/gi,'-') : 'YP-Mechanical') + (multi ? '-Options.pdf' : '-Quote.pdf');
+  doc.save(filename);
+}
+
+function emailToCustomer(){
+  const email = document.getElementById('custEmail').value.trim();
+  const name = document.getElementById('custName').value.trim() || 'there';
+  if(!email){
+    alert("Add the customer's email in Job Info first.");
+    return;
+  }
+  exportPDF(); // downloads the PDF — browsers don't allow auto-attaching to mailto, so attach it manually once your email client opens
+
+  const grand = document.getElementById('sumGrand').textContent;
+  const subject = encodeURIComponent(`Your YP Mechanical Quote — ${quoteId}`);
+  const body = encodeURIComponent(
+`Hi ${name},
+
+Attached is your quote from YP Mechanical (Quote ${quoteId}), total ${grand}.
+
+Let us know if you have any questions or you're ready to move forward.
+
+Thanks,
+YP Mechanical`
+  );
+  const mailto = `mailto:${email}?subject=${subject}&body=${body}`;
+  setTimeout(() => { window.location.href = mailto; }, 500);
+}
+
+// init
+setToday();
+genQuoteId();
+renderBrandSelector();
+renderOptionTabs();
+['condenser','indoor','supplies','labor'].forEach(s => render(s));
+updateTotals();
+</script>
+</body>
+</html>
