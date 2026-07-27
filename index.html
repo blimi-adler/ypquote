@@ -1119,8 +1119,17 @@ function markScopeStale(){
   if(!curOption().summaryEdited) generateScopeSummary();
 }
 
-function describeLineForSummary(section, line){
-  let desc, locationTxt = "";
+const NUM_WORDS = ["zero","one","two","three","four","five","six","seven","eight","nine","ten"];
+function numToWord(n){ return (n >= 0 && n <= 10) ? NUM_WORDS[n] : String(n); }
+
+function extractBTU(desc){
+  const m = desc.match(/(\d+)\s*k\b/i);
+  if(m) return parseInt(m[1]) * 1000;
+  return null;
+}
+
+function unitLabelForSummary(section, line){
+  let desc;
   if(line.custom){
     if(!line.customDesc) return null;
     desc = line.customDesc;
@@ -1129,41 +1138,79 @@ function describeLineForSummary(section, line){
     if(!item) return null;
     desc = item.desc;
   } else { return null; }
-  if((section === 'condenser' || section === 'indoor') && line.location) locationTxt = ` (${line.location})`;
-  const qtyTxt = line.qty > 1 ? `${line.qty}x ` : "";
-  return `${qtyTxt}${desc}${locationTxt}`;
+  const btu = extractBTU(desc);
+  return btu ? `${btu.toLocaleString('en-US')} BTU unit` : `${desc} unit`;
+}
+
+const STANDARD_TERMS =
+`Permits and controlled inspections not included. Please contact us if required.
+We are not responsible for repairing any roof / façade penetrations. Units come in standard colors.
+We are not responsible for any line voltage wiring.
+Packaging material / garbage removal is the customer's responsibility.
+This proposal is based on two site visits: 1. Install all roughing. 2. Installing all finishing equipment, grille, etc. Each additional site visit (i.e. for something not being ready, etc., or moved) will incur an added fee billed at an hourly rate.`;
+
+const STANDARD_FOOTER =
+`50% Deposit
+50% Upon completion of job
+
+Please Note: YP Mechanical is not responsible for any filing fees or controlled inspections.`;
+
+function locationPhrase(loc){
+  if(!loc) return "";
+  // Numbered/proper room labels (e.g. "Bedroom 2") read better without "the" and without lowercasing
+  if(/\d/.test(loc)) return ` for ${loc}`;
+  return ` for the ${loc.toLowerCase()}`;
+}
+
+function toServePhrase(loc){
+  if(!loc) return "";
+  if(/\d/.test(loc)) return ` to serve ${loc}`;
+  return ` to serve the ${loc.toLowerCase()}`;
+}
+
+function atPhrase(loc){
+  if(!loc) return "";
+  if(/\d/.test(loc)) return `at ${loc}`;
+  return `at the ${loc.toLowerCase()}`;
 }
 
 function generateScopeSummary(){
   const opt = curOption();
-  const custName = document.getElementById('custName').value.trim() || "the customer";
-  const custAddress = document.getElementById('custAddress').value.trim();
+  const brandPrefix = opt.brand ? opt.brand + " " : "";
 
-  const condenserItems = opt.condenser.map(l => describeLineForSummary('condenser', l)).filter(Boolean);
-  const indoorItems = opt.indoor.map(l => describeLineForSummary('indoor', l)).filter(Boolean);
+  const indoorLines = opt.indoor
+    .map(l => ({ label: unitLabelForSummary('indoor', l), location: (l.location || '').trim(), qty: l.qty }))
+    .filter(x => x.label);
+  const condenserLocations = opt.condenser.map(l => (l.location || '').trim()).filter(Boolean);
+  const totalIndoorCount = indoorLines.reduce((s, x) => s + (x.qty || 1), 0);
 
-  let text = `Scope of work for ${custName}`;
-  text += custAddress ? ` at ${custAddress}.\n\n` : `.\n\n`;
+  let text = "";
 
-  if(condenserItems.length){
-    text += `Outdoor equipment: ${condenserItems.join('; ')}.\n`;
+  if(indoorLines.length === 0){
+    text = `Furnish and install ${brandPrefix}ductless mini-split heating and cooling equipment as described below.`;
+  } else if(indoorLines.length === 1 && indoorLines[0].qty <= 1){
+    const u = indoorLines[0];
+    text = `Furnish and install 1- ${u.label} ${brandPrefix}ductless mini-split heating and cooling system` +
+      (u.location ? `${toServePhrase(u.location)}.` : `.`);
+  } else {
+    text = `Furnish and install ${numToWord(totalIndoorCount)} new ${brandPrefix}ductless mini-split heating and cooling units, including:\n\n`;
+    text += indoorLines.map(u => `${u.qty}- ${u.label}${u.qty > 1 ? 's' : ''}${locationPhrase(u.location)}`).join('\n');
   }
-  if(indoorItems.length){
-    text += `Indoor equipment: ${indoorItems.join('; ')}.\n`;
+
+  if(condenserLocations.length){
+    text += `\n\nOutdoor condensing unit${condenserLocations.length > 1 ? 's' : ''} to be installed ${condenserLocations.map(l => atPhrase(l)).join(', ')}.`;
   }
-  if(!condenserItems.length && !indoorItems.length){
-    text += `Equipment: to be added.\n`;
-  }
+
+  text += `\n\n${STANDARD_TERMS}`;
 
   if(opt.inclusions.length){
-    text += `\nIncludes: ${opt.inclusions.join(', ')}.\n`;
+    text += `\n\nAlso includes: ${opt.inclusions.join(', ')}.`;
   }
   if(opt.exclusions.length){
-    text += `\nDoes not include: ${opt.exclusions.join(', ')}.\n`;
+    text += `\nAlso excludes: ${opt.exclusions.join(', ')}.`;
   }
 
-  const t = optionTotals(opt);
-  text += `\nTotal investment: ${money(t.grand)}.`;
+  text += `\n\n${STANDARD_FOOTER}`;
 
   opt.scopeSummary = text;
   const ta = document.getElementById('scopeSummaryText');
