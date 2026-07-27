@@ -200,6 +200,14 @@
   .pdb-addrow input{padding:8px;font-size:13px;}
   .pdb-add{background:var(--blue);color:#fff;border:none;border-radius:6px;padding:8px 10px;font-size:13px;font-weight:700;cursor:pointer;}
 
+  .scope-tag{
+    display:inline-flex;align-items:center;gap:6px;
+    background:#eef1f4;border-radius:20px;padding:6px 6px 6px 12px;
+    font-size:13px;margin:0 6px 8px 0;
+  }
+  .scope-tag button{background:none;border:none;color:#b3392f;font-size:15px;cursor:pointer;padding:0 6px;line-height:1;}
+  .scope-manage-link{font-size:12px;color:var(--blue-dark);font-weight:600;background:none;border:none;cursor:pointer;padding:4px 0;}
+
   @media(max-width:420px){
     .grid2{grid-template-columns:1fr;}
     header h1{font-size:19px;}
@@ -261,8 +269,8 @@
         <input type="url" id="mondayLink" placeholder="https://yourcompany.monday.com/boards/…/pulses/…">
       </div>
       <div class="field">
-        <label for="mondayToken">Monday API token <span style="font-weight:400;color:#9aabb8;">(session only — not saved to this file)</span></label>
-        <input type="password" id="mondayToken" placeholder="paste personal API token">
+        <label for="mondayToken">Monday API token <span style="font-weight:400;color:#9aabb8;">(remembered on this device only)</span></label>
+        <input type="password" id="mondayToken" placeholder="paste personal API token" onchange="saveMondayToken(this.value)">
       </div>
       <button type="button" class="btn btn-secondary" style="width:100%;margin-bottom:4px;" onclick="fetchFromMonday()">Fetch from Monday</button>
       <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:4px;" onclick="pushToMonday()">Push items to Monday</button>
@@ -330,6 +338,31 @@
     <div class="card-body" id="section-supplies"></div>
   </div>
 
+  <!-- INCLUSIONS / EXCLUSIONS -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Scope</div>
+      <h2>Inclusions &amp; exclusions</h2>
+    </div>
+    <div class="card-body">
+      <label style="margin-top:0;">Includes</label>
+      <div class="row" style="margin-bottom:8px;">
+        <select id="inclusionPreset" style="flex:1;"></select>
+        <button type="button" class="pdb-add" style="flex:0 0 auto;" onclick="addScopeTag('inclusions')">+ Add</button>
+      </div>
+      <div id="inclusionTags" style="margin-bottom:14px;"></div>
+      <button type="button" class="scope-manage-link" onclick="promptAddPreset('inclusions')">+ add a new item to the Includes list</button>
+
+      <label style="margin-top:14px;">Excludes</label>
+      <div class="row" style="margin-bottom:8px;">
+        <select id="exclusionPreset" style="flex:1;"></select>
+        <button type="button" class="pdb-add" style="flex:0 0 auto;" onclick="addScopeTag('exclusions')">+ Add</button>
+      </div>
+      <div id="exclusionTags"></div>
+      <button type="button" class="scope-manage-link" onclick="promptAddPreset('exclusions')">+ add a new item to the Excludes list</button>
+    </div>
+  </div>
+
   <!-- LABOR -->
   <div class="card">
     <div class="card-head">
@@ -347,9 +380,16 @@
     </div>
     <div class="card-body">
       <div class="totals-row"><span class="lbl">Subtotal</span><span id="sumSubtotal">$0.00</span></div>
-      <div class="editable-total">
-        <label for="taxRate">Tax rate (%)</label>
-        <input type="number" id="taxRate" value="0" step="0.1" min="0">
+      <div class="field">
+        <label for="taxRate">Tax rate</label>
+        <select id="taxRate">
+          <option value="0">No Tax — 0%</option>
+          <option value="8.875">NYC / Brooklyn (all boroughs) — 8.875%</option>
+          <option value="8.625">Nassau County (Long Island) — 8.625%</option>
+          <option value="8.75">Suffolk County (Long Island) — 8.75%</option>
+          <option value="8.375">Rockland County — 8.375%</option>
+          <option value="8">Upstate (Albany) — 8.0%</option>
+        </select>
       </div>
       <div class="totals-row"><span class="lbl">Tax</span><span id="sumTax">$0.00</span></div>
       <div class="editable-total">
@@ -372,6 +412,21 @@
     <div class="card-body" id="compareRows"></div>
   </div>
 
+  <!-- SCOPE SUMMARY -->
+  <div class="card">
+    <div class="card-head">
+      <div class="eyebrow">Customer-facing</div>
+      <h2>Scope summary</h2>
+    </div>
+    <div class="card-body">
+      <textarea id="scopeSummaryText" oninput="onScopeSummaryEdited()" style="width:100%;min-height:180px;padding:12px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.5;resize:vertical;"></textarea>
+      <button type="button" class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="regenerateScopeSummary()">↻ Regenerate from current quote</button>
+      <div class="notice" style="background:#eef5fd;border-color:#c7dff5;color:#1e5fa8;margin-top:10px;">
+        Drafts automatically from the equipment, locations, and inclusions/exclusions above. Edit freely — once you type here, it stops auto-updating until you hit Regenerate.
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <div class="wrap" id="view-partsdb" style="display:none;">
@@ -386,8 +441,8 @@
         <input type="text" id="mondayBoardId" placeholder="e.g. 1234567890">
       </div>
       <div class="field">
-        <label for="mondayTokenPdb">Monday API token</label>
-        <input type="password" id="mondayTokenPdb" placeholder="paste personal API token">
+        <label for="mondayTokenPdb">Monday API token <span style="font-weight:400;color:#9aabb8;">(remembered on this device only)</span></label>
+        <input type="password" id="mondayTokenPdb" placeholder="paste personal API token" onchange="saveMondayToken(this.value)">
       </div>
       <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:4px;" onclick="syncPartsFromMonday()">Sync from Monday</button>
       <div id="mondaySyncStatus" style="font-size:12.5px;color:var(--muted);min-height:16px;margin-top:4px;"></div>
@@ -412,6 +467,26 @@
   </div>
   <div id="partsdb-sections"></div>
 </div>
+
+<datalist id="dl-location-outdoor">
+  <option value="Front"></option>
+  <option value="Back"></option>
+  <option value="Side"></option>
+  <option value="Roof"></option>
+  <option value="Basement"></option>
+  <option value="Driveway"></option>
+</datalist>
+<datalist id="dl-location-indoor">
+  <option value="Living Room"></option>
+  <option value="Kitchen"></option>
+  <option value="Master Bedroom"></option>
+  <option value="Bedroom 2"></option>
+  <option value="Bedroom 3"></option>
+  <option value="Basement"></option>
+  <option value="Attic"></option>
+  <option value="Dining Room"></option>
+  <option value="Office"></option>
+</datalist>
 
 <div class="footer-bar">
   <div class="wrap">
@@ -859,7 +934,8 @@ const DEFAULT_DB = {
 
 const SECTION_LABELS = {condenser:"Condenser", indoor:"Blowers / Air Handlers", supplies:"Additional Supplies", labor:"Labor"};
 function makeEmptyOption(){
-  return { brand:"", taxRate:0, rebate:0, condenser:[], indoor:[], supplies:[], labor:[] };
+  return { brand:"", taxRate:0, rebate:0, condenser:[], indoor:[], supplies:[], labor:[],
+    inclusions:[], exclusions:[], scopeSummary:"", summaryEdited:false };
 }
 let quoteOptions = [ makeEmptyOption() ];
 let activeOptionIdx = 0;
@@ -943,6 +1019,168 @@ function pdbAdd(section){
   renderPartsDB();
   renderBrandSelector();
   render(section);
+}
+
+/* ---------------------------------------------------------
+   INCLUSIONS / EXCLUSIONS PRESET LISTS
+--------------------------------------------------------- */
+const DEFAULT_INCLUSION_PRESETS = [
+  "Standard installation labor",
+  "New copper lineset",
+  "New line voltage electrical whip",
+  "Condensate drain line",
+  "Wall sleeve / penetration",
+  "Startup and system testing",
+  "1-year labor warranty",
+  "Haul-away of old equipment"
+];
+const DEFAULT_EXCLUSION_PRESETS = [
+  "Permits and permit fees",
+  "Electrical panel upgrade",
+  "Drywall / patching / painting",
+  "Existing ductwork repair",
+  "Asbestos abatement",
+  "Crane rental (if required)",
+  "Condenser pad / stand",
+  "Extended warranty beyond manufacturer's standard"
+];
+
+function loadPresetList(key, defaults){
+  try{
+    const raw = localStorage.getItem(key);
+    if(raw) return JSON.parse(raw);
+  }catch(e){ /* preview environment — falls back to defaults */ }
+  return [...defaults];
+}
+function savePresetList(key, list){
+  try{ localStorage.setItem(key, JSON.stringify(list)); }catch(e){ /* not persisted in this preview */ }
+}
+
+let inclusionPresets = loadPresetList('yp_inclusion_presets_v1', DEFAULT_INCLUSION_PRESETS);
+let exclusionPresets = loadPresetList('yp_exclusion_presets_v1', DEFAULT_EXCLUSION_PRESETS);
+
+function renderScopePresetSelects(){
+  const incSel = document.getElementById('inclusionPreset');
+  const excSel = document.getElementById('exclusionPreset');
+  if(incSel) incSel.innerHTML = inclusionPresets.map(p => `<option value="${p.replace(/"/g,'&quot;')}">${p}</option>`).join('') + '<option value="__custom__">+ Type custom…</option>';
+  if(excSel) excSel.innerHTML = exclusionPresets.map(p => `<option value="${p.replace(/"/g,'&quot;')}">${p}</option>`).join('') + '<option value="__custom__">+ Type custom…</option>';
+}
+
+function promptAddPreset(kind){
+  const label = kind === 'inclusions' ? 'Includes' : 'Excludes';
+  const text = prompt(`Add a new standard item to the ${label} list:`);
+  if(!text || !text.trim()) return;
+  if(kind === 'inclusions'){
+    inclusionPresets.push(text.trim());
+    savePresetList('yp_inclusion_presets_v1', inclusionPresets);
+  } else {
+    exclusionPresets.push(text.trim());
+    savePresetList('yp_exclusion_presets_v1', exclusionPresets);
+  }
+  renderScopePresetSelects();
+}
+
+function addScopeTag(kind){
+  const sel = document.getElementById(kind === 'inclusions' ? 'inclusionPreset' : 'exclusionPreset');
+  let value = sel.value;
+  if(value === '__custom__'){
+    value = prompt(`Type the ${kind === 'inclusions' ? 'inclusion' : 'exclusion'} for this quote:`);
+    if(!value || !value.trim()) return;
+    value = value.trim();
+  }
+  if(!curOption()[kind].includes(value)) curOption()[kind].push(value);
+  renderScopeTags();
+  markScopeStale();
+}
+
+function removeScopeTag(kind, idx){
+  curOption()[kind].splice(idx,1);
+  renderScopeTags();
+  markScopeStale();
+}
+
+function renderScopeTags(){
+  const incContainer = document.getElementById('inclusionTags');
+  const excContainer = document.getElementById('exclusionTags');
+  if(incContainer){
+    incContainer.innerHTML = curOption().inclusions.map((t,idx) =>
+      `<span class="scope-tag">${t}<button onclick="removeScopeTag('inclusions',${idx})">✕</button></span>`).join('') || '<span class="section-empty" style="padding:0;">None added</span>';
+  }
+  if(excContainer){
+    excContainer.innerHTML = curOption().exclusions.map((t,idx) =>
+      `<span class="scope-tag">${t}<button onclick="removeScopeTag('exclusions',${idx})">✕</button></span>`).join('') || '<span class="section-empty" style="padding:0;">None added</span>';
+  }
+}
+
+/* ---------------------------------------------------------
+   SCOPE SUMMARY (auto-drafted, editable)
+--------------------------------------------------------- */
+function markScopeStale(){
+  if(!curOption().summaryEdited) generateScopeSummary();
+}
+
+function describeLineForSummary(section, line){
+  let desc, locationTxt = "";
+  if(line.custom){
+    if(!line.customDesc) return null;
+    desc = line.customDesc;
+  } else if(line.itemIdx !== ""){
+    const item = DB[section][line.itemIdx];
+    if(!item) return null;
+    desc = item.desc;
+  } else { return null; }
+  if((section === 'condenser' || section === 'indoor') && line.location) locationTxt = ` (${line.location})`;
+  const qtyTxt = line.qty > 1 ? `${line.qty}x ` : "";
+  return `${qtyTxt}${desc}${locationTxt}`;
+}
+
+function generateScopeSummary(){
+  const opt = curOption();
+  const custName = document.getElementById('custName').value.trim() || "the customer";
+  const custAddress = document.getElementById('custAddress').value.trim();
+
+  const condenserItems = opt.condenser.map(l => describeLineForSummary('condenser', l)).filter(Boolean);
+  const indoorItems = opt.indoor.map(l => describeLineForSummary('indoor', l)).filter(Boolean);
+
+  let text = `Scope of work for ${custName}`;
+  text += custAddress ? ` at ${custAddress}.\n\n` : `.\n\n`;
+
+  if(condenserItems.length){
+    text += `Outdoor equipment: ${condenserItems.join('; ')}.\n`;
+  }
+  if(indoorItems.length){
+    text += `Indoor equipment: ${indoorItems.join('; ')}.\n`;
+  }
+  if(!condenserItems.length && !indoorItems.length){
+    text += `Equipment: to be added.\n`;
+  }
+
+  if(opt.inclusions.length){
+    text += `\nIncludes: ${opt.inclusions.join(', ')}.\n`;
+  }
+  if(opt.exclusions.length){
+    text += `\nDoes not include: ${opt.exclusions.join(', ')}.\n`;
+  }
+
+  const t = optionTotals(opt);
+  text += `\nTotal investment: ${money(t.grand)}.`;
+
+  opt.scopeSummary = text;
+  const ta = document.getElementById('scopeSummaryText');
+  if(ta) ta.value = text;
+}
+
+function onScopeSummaryEdited(){
+  curOption().summaryEdited = true;
+  curOption().scopeSummary = document.getElementById('scopeSummaryText').value;
+}
+
+function regenerateScopeSummary(){
+  if(curOption().summaryEdited){
+    if(!confirm("This replaces your edited summary with a fresh auto-generated draft. Continue?")) return;
+  }
+  curOption().summaryEdited = false;
+  generateScopeSummary();
 }
 
 function renderPartsDB(){
@@ -1045,19 +1283,23 @@ function addLine(section, presetIdx){
     itemIdx: presetIdx !== undefined ? presetIdx : "",
     qty: 1,
     custom: false,
-    customDesc: "", customCost: 0, customMarkup: 33
+    customDesc: "", customCost: 0, customMarkup: 33,
+    location: ""
   });
   render(section);
+  markScopeStale();
 }
 
 function removeLine(section, i){
   curOption()[section].splice(i,1);
   render(section);
+  markScopeStale();
 }
 
 function toggleCustom(section, i){
   curOption()[section][i].custom = !curOption()[section][i].custom;
   render(section);
+  markScopeStale();
 }
 
 function updateLine(section, i, field, val){
@@ -1067,7 +1309,9 @@ function updateLine(section, i, field, val){
   if(field === 'customDesc') line.customDesc = val;
   if(field === 'customCost') line.customCost = parseFloat(val) || 0;
   if(field === 'customMarkup') line.customMarkup = parseFloat(val) || 0;
+  if(field === 'location') line.location = val;
   render(section);
+  markScopeStale();
 }
 
 function lineTotal(section, line){
@@ -1111,6 +1355,13 @@ function render(section){
         </div>
         <button class="custom-toggle" style="flex:1;text-align:right;" onclick="toggleCustom('${section}',${i})">${line.custom ? '↩ use item list' : '+ custom item'}</button>
       </div>`;
+
+    if(section === 'condenser' || section === 'indoor'){
+      const dlId = section === 'condenser' ? 'dl-location-outdoor' : 'dl-location-indoor';
+      html += `<div class="row">
+        <input type="text" list="${dlId}" value="${line.location || ''}" placeholder="${section==='condenser' ? 'Location (e.g. Front, Roof)' : 'Room (e.g. Living Room)'}" onchange="updateLine('${section}',${i},'location',this.value)">
+      </div>`;
+    }
 
     html += `<div class="li-meta">
         <span>${section==='labor' ? line.qty+' hrs' : 'qty '+line.qty}</span>
@@ -1193,6 +1444,9 @@ function switchOption(idx){
   renderOptionTabs();
   renderBrandSelector();
   ['condenser','indoor','supplies','labor'].forEach(s => render(s));
+  renderScopeTags();
+  document.getElementById('scopeSummaryText').value = curOption().scopeSummary || "";
+  if(!curOption().summaryEdited) generateScopeSummary();
   updateTotals();
 }
 
@@ -1205,8 +1459,10 @@ function setNumOptions(n){
   switchOption(activeOptionIdx);
 }
 
-document.getElementById('taxRate').addEventListener('input', updateTotals);
+document.getElementById('taxRate').addEventListener('change', updateTotals);
 document.getElementById('rebateAmt').addEventListener('input', updateTotals);
+document.getElementById('custName').addEventListener('input', markScopeStale);
+document.getElementById('custAddress').addEventListener('input', markScopeStale);
 
 function genQuoteId(){
   const d = new Date();
@@ -1224,6 +1480,8 @@ function resetQuote(){
   renderOptionTabs();
   renderBrandSelector();
   ['condenser','indoor','supplies','labor'].forEach(s => render(s));
+  renderScopeTags();
+  document.getElementById('scopeSummaryText').value = "";
   document.getElementById('custName').value = "";
   document.getElementById('custAddress').value = "";
   document.getElementById('custPhone').value = "";
@@ -1241,6 +1499,22 @@ function resetQuote(){
 function setToday(){
   const d = new Date();
   document.getElementById('custDate').value = d.toISOString().split('T')[0];
+}
+
+function saveMondayToken(val){
+  val = val.trim();
+  try{ localStorage.setItem('yp_monday_token', val); }catch(e){ /* not persisted in this preview */ }
+  document.getElementById('mondayToken').value = val;
+  document.getElementById('mondayTokenPdb').value = val;
+}
+
+function loadMondayToken(){
+  let saved = "";
+  try{ saved = localStorage.getItem('yp_monday_token') || ""; }catch(e){ /* preview environment */ }
+  if(saved){
+    document.getElementById('mondayToken').value = saved;
+    document.getElementById('mondayTokenPdb').value = saved;
+  }
 }
 
 async function fetchFromMonday(){
@@ -1313,13 +1587,10 @@ async function fetchFromMonday(){
 const MONDAY_CONFIG = {
   statusColumnId: "",          // status-type column, e.g. "status"
   statusLabelOnSend: "Quote Sent",   // must match an existing label on that column exactly
-  quoteTotalColumnId: "",      // numbers-type column
-  quoteIdColumnId: "",         // text-type column
-  subitemBoardColumns: {
-    qtyColumnId: "",           // numbers-type column on the SUBITEM board
-    priceColumnId: "",         // numbers-type column on the SUBITEM board
-    totalColumnId: ""          // numbers-type column on the SUBITEM board
-  }
+  quoteTotalColumnId: "",      // numbers-type column — Total Cost
+  quoteIdColumnId: "",         // text-type column (optional)
+  scopeSummaryColumnId: "",    // long-text column — the Scope Summary
+  fileColumnId: ""             // file-type column — the generated PDF gets attached here
 };
 
 async function pushToMonday(){
@@ -1336,7 +1607,7 @@ async function pushToMonday(){
   if(!match){ statusEl.textContent = "Couldn't find an item ID in that link."; statusEl.style.color = '#c25a1f'; return; }
   const itemId = match[1];
 
-  const hasAnyColumnConfigured = MONDAY_CONFIG.statusColumnId || MONDAY_CONFIG.quoteTotalColumnId || MONDAY_CONFIG.quoteIdColumnId;
+  const hasAnyColumnConfigured = MONDAY_CONFIG.statusColumnId || MONDAY_CONFIG.quoteTotalColumnId || MONDAY_CONFIG.scopeSummaryColumnId || MONDAY_CONFIG.fileColumnId;
   if(!hasAnyColumnConfigured){
     statusEl.textContent = "Column IDs aren't set up yet — this button is wired but needs your board's real column IDs first (see MONDAY_CONFIG in the code).";
     statusEl.style.color = '#c25a1f';
@@ -1345,36 +1616,21 @@ async function pushToMonday(){
 
   statusEl.textContent = "Pushing to Monday…"; statusEl.style.color = 'var(--muted)';
 
-  // Collect line items from the currently active option
-  // (multi-option quotes: push whichever option is selected/active — pushing all options
-  // as separate item groups isn't wired yet, since it depends on how you want them to show up on the board)
-  let lineItems = [];
-  ['condenser','indoor','supplies','labor'].forEach(section => {
-    curOption()[section].forEach(line => {
-      let desc, qty, unitPrice;
-      if(line.custom){
-        if(!line.customDesc) return;
-        desc = line.customDesc; qty = line.qty; unitPrice = sellPrice(line.customCost, line.customMarkup);
-      } else if(line.itemIdx !== ""){
-        const item = DB[section][line.itemIdx];
-        desc = item.desc; qty = line.qty; unitPrice = sellPrice(item.cost, item.markup);
-      } else { return; }
-      lineItems.push({ desc, qty, unitPrice, total: qty * unitPrice });
-    });
-  });
-
   const grandTotalText = document.getElementById('sumGrand').textContent.replace(/[^0-9.]/g,'');
+  const scopeText = curOption().scopeSummary || "";
 
   try{
-    // 1. Update the parent item's status / total / quote ID columns
+    // 1. Update Total Cost / Status / Scope Summary on the item
     const colVals = {};
     if(MONDAY_CONFIG.statusColumnId) colVals[MONDAY_CONFIG.statusColumnId] = { label: MONDAY_CONFIG.statusLabelOnSend };
     if(MONDAY_CONFIG.quoteTotalColumnId) colVals[MONDAY_CONFIG.quoteTotalColumnId] = grandTotalText;
     if(MONDAY_CONFIG.quoteIdColumnId) colVals[MONDAY_CONFIG.quoteIdColumnId] = quoteId;
+    if(MONDAY_CONFIG.scopeSummaryColumnId) colVals[MONDAY_CONFIG.scopeSummaryColumnId] = { text: scopeText };
 
     if(Object.keys(colVals).length){
+      const boardId = await getBoardId(itemId, token);
       const updateMutation = `mutation {
-        change_multiple_column_values(item_id: ${itemId}, board_id: ${await getBoardId(itemId, token)}, column_values: ${JSON.stringify(JSON.stringify(colVals))}) { id }
+        change_multiple_column_values(item_id: ${itemId}, board_id: ${boardId}, column_values: ${JSON.stringify(JSON.stringify(colVals))}) { id }
       }`;
       const res1 = await fetch('https://api.monday.com/v2', {
         method:'POST', headers:{'Content-Type':'application/json','Authorization':token}, body: JSON.stringify({query: updateMutation})
@@ -1383,24 +1639,24 @@ async function pushToMonday(){
       if(d1.errors){ console.error(d1.errors); }
     }
 
-    // 2. Create one subitem per line item
-    for(const li of lineItems){
-      const subColVals = {};
-      if(MONDAY_CONFIG.subitemBoardColumns.qtyColumnId) subColVals[MONDAY_CONFIG.subitemBoardColumns.qtyColumnId] = li.qty;
-      if(MONDAY_CONFIG.subitemBoardColumns.priceColumnId) subColVals[MONDAY_CONFIG.subitemBoardColumns.priceColumnId] = li.unitPrice;
-      if(MONDAY_CONFIG.subitemBoardColumns.totalColumnId) subColVals[MONDAY_CONFIG.subitemBoardColumns.totalColumnId] = li.total;
-
-      const subMutation = `mutation {
-        create_subitem(parent_item_id: ${itemId}, item_name: ${JSON.stringify(li.desc)}, column_values: ${JSON.stringify(JSON.stringify(subColVals))}) { id }
-      }`;
-      const res2 = await fetch('https://api.monday.com/v2', {
-        method:'POST', headers:{'Content-Type':'application/json','Authorization':token}, body: JSON.stringify({query: subMutation})
+    // 2. Attach the PDF
+    if(MONDAY_CONFIG.fileColumnId){
+      const { doc, filename } = buildPDFDoc();
+      const pdfBlob = doc.output('blob');
+      const fileMutation = `mutation ($file: File!) { add_file_to_column (item_id: ${itemId}, column_id: "${MONDAY_CONFIG.fileColumnId}", file: $file) { id } }`;
+      const formData = new FormData();
+      formData.append('query', fileMutation);
+      formData.append('variables[file]', pdfBlob, filename);
+      const res2 = await fetch('https://api.monday.com/v2/file', {
+        method: 'POST',
+        headers: { 'Authorization': token },
+        body: formData
       });
       const d2 = await res2.json();
       if(d2.errors){ console.error(d2.errors); }
     }
 
-    statusEl.textContent = `Pushed ${lineItems.length} line item(s) to Monday ✓` + (quoteOptions.length > 1 ? ` (Option ${activeOptionIdx+1})` : '');
+    statusEl.textContent = `Pushed to Monday ✓ — total, scope summary${MONDAY_CONFIG.fileColumnId ? ', and PDF attached' : ''}` + (quoteOptions.length > 1 ? ` (Option ${activeOptionIdx+1})` : '');
     statusEl.style.color = '#1f8a52';
 
   } catch(err){
@@ -1534,7 +1790,7 @@ async function syncPartsFromMonday(){
   }
 }
 
-function exportPDF(){
+function buildPDFDoc(){
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
   const name = document.getElementById('custName').value || "Customer";
@@ -1596,6 +1852,7 @@ function exportPDF(){
           qty = line.qty;
           unitPrice = sellPrice(item.cost, item.markup);
         } else { return; }
+        if((section === 'condenser' || section === 'indoor') && line.location) desc += ` — ${line.location}`;
         total = unitPrice * qty;
         rows.push([desc, section==='labor' ? qty+' hrs' : qty, money(unitPrice), '', money(total)]);
       });
@@ -1621,6 +1878,25 @@ function exportPDF(){
     doc.setFont(undefined,'bold');
     doc.text(`Grand Total: ${money(t.grand)}`, 150, y);
     doc.setFont(undefined,'normal');
+
+    if(opt.scopeSummary && opt.scopeSummary.trim()){
+      y += 12;
+      if(y > 250){ doc.addPage(); y = 20; }
+      doc.setFontSize(11);
+      doc.setFont(undefined,'bold');
+      doc.setTextColor(15,36,56);
+      doc.text("Scope of Work", 14, y);
+      y += 6;
+      doc.setFont(undefined,'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(40,40,40);
+      const wrapped = doc.splitTextToSize(opt.scopeSummary, 180);
+      wrapped.forEach(lineTxt => {
+        if(y > 280){ doc.addPage(); y = 20; }
+        doc.text(lineTxt, 14, y);
+        y += 5;
+      });
+    }
   }
 
   quoteOptions.forEach((opt, idx) => {
@@ -1649,6 +1925,11 @@ function exportPDF(){
   }
 
   const filename = (name.trim() ? name.trim().replace(/[^a-z0-9]+/gi,'-') : 'YP-Mechanical') + (multi ? '-Options.pdf' : '-Quote.pdf');
+  return { doc, filename };
+}
+
+function exportPDF(){
+  const { doc, filename } = buildPDFDoc();
   doc.save(filename);
 }
 
@@ -1680,9 +1961,13 @@ YP Mechanical`
 // init
 setToday();
 genQuoteId();
+loadMondayToken();
 renderBrandSelector();
 renderOptionTabs();
+renderScopePresetSelects();
+renderScopeTags();
 ['condenser','indoor','supplies','labor'].forEach(s => render(s));
+generateScopeSummary();
 updateTotals();
 </script>
 </body>
