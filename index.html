@@ -1173,6 +1173,10 @@ function atPhrase(loc){
   if(/\d/.test(loc)) return `at ${loc}`;
   return `at the ${loc.toLowerCase()}`;
 }
+function atLocationPhrase(loc){
+  if(!loc) return "";
+  return ` ${atPhrase(loc)}`;
+}
 
 function generateScopeSummary(){
   const opt = curOption();
@@ -1181,7 +1185,9 @@ function generateScopeSummary(){
   const indoorLines = opt.indoor
     .map(l => ({ label: unitLabelForSummary('indoor', l), location: (l.location || '').trim(), qty: l.qty }))
     .filter(x => x.label);
-  const condenserLocations = opt.condenser.map(l => (l.location || '').trim()).filter(Boolean);
+  const condenserLines = opt.condenser
+    .map(l => ({ label: unitLabelForSummary('condenser', l), location: (l.location || '').trim(), qty: l.qty }))
+    .filter(x => x.label);
   const totalIndoorCount = indoorLines.reduce((s, x) => s + (x.qty || 1), 0);
 
   let text = "";
@@ -1197,8 +1203,12 @@ function generateScopeSummary(){
     text += indoorLines.map(u => `${u.qty}- ${u.label}${u.qty > 1 ? 's' : ''}${locationPhrase(u.location)}`).join('\n');
   }
 
-  if(condenserLocations.length){
-    text += `\n\nOutdoor condensing unit${condenserLocations.length > 1 ? 's' : ''} to be installed ${condenserLocations.map(l => atPhrase(l)).join(', ')}.`;
+  if(condenserLines.length === 1 && condenserLines[0].qty <= 1){
+    const c = condenserLines[0];
+    text += `\n\nOutdoor condensing unit: 1- ${c.label}${atLocationPhrase(c.location)}.`;
+  } else if(condenserLines.length > 1 || (condenserLines.length === 1 && condenserLines[0].qty > 1)){
+    text += `\n\nOutdoor condensing units:\n`;
+    text += condenserLines.map(c => `${c.qty}- ${c.label}${c.qty > 1 ? 's' : ''}${atLocationPhrase(c.location)}`).join('\n');
   }
 
   text += `\n\n${STANDARD_TERMS}`;
@@ -1367,6 +1377,7 @@ function lineTotal(section, line){
   }
   if(line.itemIdx === "") return 0;
   const item = DB[section][line.itemIdx];
+  if(!item) return 0; // stale reference (Parts DB changed since this line was added) — don't crash
   return sellPrice(item.cost, item.markup) * line.qty;
 }
 
@@ -1381,7 +1392,12 @@ function render(section){
 
   lines.forEach((line, i) => {
     const total = lineTotal(section, line);
+    const isStale = !line.custom && line.itemIdx !== "" && !DB[section][line.itemIdx];
     html += `<div class="lineitem">`;
+
+    if(isStale){
+      html += `<div class="notice" style="margin-top:0;margin-bottom:8px;">⚠ This item no longer matches anything in the Parts Database (likely changed by a sync or edit since this line was added). Reselect it below.</div>`;
+    }
 
     if(!line.custom){
       html += `<div class="row">
@@ -1886,7 +1902,7 @@ function buildPDFDoc(){
     let rows = [];
     ['condenser','indoor','supplies','labor'].forEach(section => {
       if(opt[section].length === 0) return;
-      rows.push([{content: SECTION_LABELS[section], colSpan:5, styles:{fillColor:[15,36,56], textColor:255, fontStyle:'bold'}}]);
+      rows.push([{content: SECTION_LABELS[section], colSpan:4, styles:{fillColor:[15,36,56], textColor:255, fontStyle:'bold'}}]);
       opt[section].forEach(line => {
         let desc, qty, unitPrice, total;
         if(line.custom){
@@ -1895,23 +1911,27 @@ function buildPDFDoc(){
           unitPrice = sellPrice(line.customCost, line.customMarkup);
         } else if(line.itemIdx !== ""){
           const item = DB[section][line.itemIdx];
+          if(!item){
+            rows.push([`⚠ Item no longer in Parts Database — reselect in the app`, '', '', '']);
+            return;
+          }
           desc = item.desc;
           qty = line.qty;
           unitPrice = sellPrice(item.cost, item.markup);
         } else { return; }
         if((section === 'condenser' || section === 'indoor') && line.location) desc += ` — ${line.location}`;
         total = unitPrice * qty;
-        rows.push([desc, section==='labor' ? qty+' hrs' : qty, money(unitPrice), '', money(total)]);
+        rows.push([desc, section==='labor' ? qty+' hrs' : qty, money(unitPrice), money(total)]);
       });
     });
 
     doc.autoTable({
       startY: startY + 5,
-      head: [['Description','Qty','Unit Price','','Line Total']],
+      head: [['Description','Qty','Unit Price','Line Total']],
       body: rows,
       theme: 'striped',
       headStyles: {fillColor:[47,127,214]},
-      columnStyles: {3:{cellWidth:0}},
+      columnStyles: { 1:{cellWidth:20, halign:'center'}, 2:{cellWidth:28, halign:'right'}, 3:{cellWidth:28, halign:'right'} },
       styles: {fontSize:9}
     });
 
