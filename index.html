@@ -419,6 +419,9 @@
       <h2>Scope summary</h2>
     </div>
     <div class="card-body">
+      <div id="scopeStaleBanner" class="notice" style="display:none;background:#fdeaea;border-color:#e8b4b4;color:#8a2020;margin-bottom:10px;font-weight:600;">
+        ⚠ You've edited this text, so items you add or change stop showing up here automatically. Something changed since your last edit — hit Regenerate below if you want it included (this will replace your edited wording).
+      </div>
       <textarea id="scopeSummaryText" oninput="onScopeSummaryEdited()" style="width:100%;min-height:180px;padding:12px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.5;resize:vertical;"></textarea>
       <button type="button" class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="regenerateScopeSummary()">↻ Regenerate from current quote</button>
       <div class="notice" style="background:#eef5fd;border-color:#c7dff5;color:#1e5fa8;margin-top:10px;">
@@ -935,7 +938,7 @@ const DEFAULT_DB = {
 const SECTION_LABELS = {condenser:"Condenser", indoor:"Blowers / Air Handlers", supplies:"Additional Supplies", labor:"Labor"};
 function makeEmptyOption(){
   return { brand:"", taxRate:0, rebate:0, condenser:[], indoor:[], supplies:[], labor:[],
-    inclusions:[], exclusions:[], scopeSummary:"", summaryEdited:false };
+    inclusions:[], exclusions:[], scopeSummary:"", summaryEdited:false, itemsChangedSinceEdit:false };
 }
 let quoteOptions = [ makeEmptyOption() ];
 let activeOptionIdx = 0;
@@ -1116,7 +1119,21 @@ function renderScopeTags(){
    SCOPE SUMMARY (auto-drafted, editable)
 --------------------------------------------------------- */
 function markScopeStale(){
-  if(!curOption().summaryEdited) generateScopeSummary();
+  if(!curOption().summaryEdited){
+    generateScopeSummary();
+  } else {
+    // Summary was hand-edited, so we won't overwrite it automatically —
+    // but items DID change since then. Flag it so the person isn't left
+    // thinking the new item is included when it silently isn't.
+    curOption().itemsChangedSinceEdit = true;
+  }
+  renderScopeStaleBanner();
+}
+
+function renderScopeStaleBanner(){
+  const el = document.getElementById('scopeStaleBanner');
+  if(!el) return;
+  el.style.display = (curOption().summaryEdited && curOption().itemsChangedSinceEdit) ? 'flex' : 'none';
 }
 
 const NUM_WORDS = ["zero","one","two","three","four","five","six","seven","eight","nine","ten"];
@@ -1129,17 +1146,25 @@ function extractBTU(desc){
 }
 
 function unitLabelForSummary(section, line){
-  let desc;
   if(line.custom){
     if(!line.customDesc) return null;
-    desc = line.customDesc;
-  } else if(line.itemIdx !== ""){
-    const item = DB[section][line.itemIdx];
-    if(!item) return null;
-    desc = item.desc;
-  } else { return null; }
-  const btu = extractBTU(desc);
-  return btu ? `${btu.toLocaleString('en-US')} BTU unit` : `${desc} unit`;
+    return `${line.customDesc} unit`;
+  }
+  if(line.itemIdx === "") return null;
+  const item = DB[section][line.itemIdx];
+  if(!item) return null;
+
+  // Newer brand items (Mitsubishi/Daikin/Carrier/Comfort Star) were imported
+  // with desc === id (the raw model number, e.g. "PEAD-A18AA8") — there's no
+  // human-readable wording there for a customer-facing scope. Fall back to
+  // the category/group in that case so the write-up names an actual piece
+  // of equipment instead of a bare part number. Otherwise, use the real
+  // description as-is (previously this was discarded in favor of a bare
+  // "18,000 BTU unit" whenever a capacity number could be parsed out of it —
+  // that's what caused the scope text to stop matching the item picked).
+  const isBareModelNumber = item.desc.trim() === item.id.trim();
+  const label = isBareModelNumber && item.group ? item.group : item.desc;
+  return `${label} unit`;
 }
 
 const STANDARD_TERMS =
@@ -1229,7 +1254,11 @@ function generateScopeSummary(){
 
 function onScopeSummaryEdited(){
   curOption().summaryEdited = true;
+  // Typing counts as taking ownership of the current wording — clear the
+  // "items changed" flag since the person is presumably addressing it now.
+  curOption().itemsChangedSinceEdit = false;
   curOption().scopeSummary = document.getElementById('scopeSummaryText').value;
+  renderScopeStaleBanner();
 }
 
 function regenerateScopeSummary(){
@@ -1237,7 +1266,9 @@ function regenerateScopeSummary(){
     if(!confirm("This replaces your edited summary with a fresh auto-generated draft. Continue?")) return;
   }
   curOption().summaryEdited = false;
+  curOption().itemsChangedSinceEdit = false;
   generateScopeSummary();
+  renderScopeStaleBanner();
 }
 
 function renderPartsDB(){
@@ -1510,6 +1541,7 @@ function switchOption(idx){
   renderScopeTags();
   document.getElementById('scopeSummaryText').value = curOption().scopeSummary || "";
   if(!curOption().summaryEdited) generateScopeSummary();
+  renderScopeStaleBanner();
   updateTotals();
 }
 
@@ -1545,6 +1577,7 @@ function resetQuote(){
   ['condenser','indoor','supplies','labor'].forEach(s => render(s));
   renderScopeTags();
   document.getElementById('scopeSummaryText').value = "";
+  renderScopeStaleBanner();
   document.getElementById('custName').value = "";
   document.getElementById('custAddress').value = "";
   document.getElementById('custPhone').value = "";
